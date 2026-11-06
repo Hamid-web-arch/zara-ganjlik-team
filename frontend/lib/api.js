@@ -153,3 +153,8 @@ export async function uploadToCloudinary(file, uploadType) {
   if (!data.secure_url) throw new Error(data.error?.message || "Yükləmə uğursuz oldu.");
   return data.secure_url;
 }
+
+/** Moments can be a video or a photo; Cloudinary's resource type is baked into the URL
+ * itself (".../image/upload/..." vs ".../video/upload/..."), so that's all we need to
+ * tell the two apart when rendering — no extra DB column. */
+export const isImageUrl = (url) => /\/image\/upload\//.test(url || "");

@@ -1,6 +1,6 @@
 import { notify, confirmAsync } from "../lib/notify";
 import { useEffect, useState } from "react";
-import { listAllMoments, approveMoment, deleteMoment } from "../lib/api";
+import { listAllMoments, approveMoment, deleteMoment, isImageUrl } from "../lib/api";
 import AdminCommentsList from "./AdminCommentsList";
 import { useLanguage } from "../lib/i18n/languageContext";
 
@@ -137,7 +137,11 @@ export default function AdminMomentsPanel() {
               className="border border-zinc-200 bg-zinc-50 p-4 rounded-sm flex flex-col justify-between gap-4 transition-all hover:border-zinc-300"
             >
               <div className="relative aspect-[9/16] w-full max-h-[260px] bg-zinc-200 rounded-sm overflow-hidden border border-zinc-200">
-                <video src={video.url} className="w-full h-full object-cover" controls muted />
+                {isImageUrl(video.url) ? (
+                  <img src={video.url} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <video src={video.url} className="w-full h-full object-cover" controls muted />
+                )}
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-[8px] text-zinc-400 tracking-widest uppercase">{s.caption}</span>

@@ -29,3 +29,11 @@ export function validateVideoFile(file, maxBytes = MAX_VIDEO_BYTES) {
 export function validateImageFile(file, maxBytes = MAX_IMAGE_BYTES) {
   return validate(file, { maxBytes, acceptPrefix: "image/", wrongTypeKey: "imageOnly" });
 }
+
+// Moments can be either a video or an image, so the type check branches first and only
+// then applies that media's own size limit.
+export function validateMomentFile(file) {
+  if (file.type.startsWith("video/")) return validateVideoFile(file);
+  if (file.type.startsWith("image/")) return validateImageFile(file);
+  return errorMessage("mediaOnly");
+}

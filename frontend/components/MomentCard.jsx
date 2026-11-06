@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { likeMoment, unlikeMoment } from "../lib/api";
+import { likeMoment, unlikeMoment, isImageUrl } from "../lib/api";
 import MomentComments from "./MomentComments";
 import { useLanguage } from "../lib/i18n/languageContext";
 
@@ -23,6 +23,7 @@ export default function MomentCard({
 }) {
   const { t } = useLanguage();
   const s = t.momentsPage;
+  const isImage = isImageUrl(video.url);
   const videoRef = useRef(null);
   const cardRef = useRef(null);
   const [playing, setPlaying] = useState(false);
@@ -44,6 +45,7 @@ export default function MomentCard({
   }, [video.likedBy]);
 
   useEffect(() => {
+    if (isImage) return;
     const container = containerRef.current;
     const card = cardRef.current;
     if (!container || !card) return;
@@ -130,43 +132,49 @@ export default function MomentCard({
   return (
     <div ref={cardRef} className="zara-card w-full h-full relative bg-black md:grid md:grid-cols-12 md:pt-20">
       <div className="w-full h-full md:col-span-7 relative bg-black flex items-center justify-center overflow-hidden group/player">
-        <video
-          ref={videoRef}
-          className="w-full h-full object-cover md:object-contain cursor-pointer"
-          loop
-          playsInline
-          preload={everVisible ? "auto" : "none"}
-          src={video.url}
-          onClick={handleTogglePlay}
-          onTimeUpdate={handleTimeUpdate}
-        />
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30">
-          <div
-            className="bg-black/40 text-white w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300"
-            style={{ opacity: showOverlayIcon ? 1 : 0, transform: showOverlayIcon ? "scale(1)" : "scale(0.75)" }}
-          >
-            <i className="fa-solid fa-play text-xl ml-1" />
-          </div>
-        </div>
-        {/* Touch devices have no :hover, so these controls default to visible and only
-            hide-until-hover on md+ (mouse) screens — otherwise mobile users could never
-            see or use the scrubber/time display at all. */}
-        <div className="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col gap-2 z-40 opacity-100 md:opacity-0 md:group-hover/player:opacity-100 transition-opacity duration-300 select-none">
-          <div
-            onClick={handleSeek}
-            className="w-full h-1.5 bg-white/20 rounded-full cursor-pointer relative progress-container"
-          >
-            <div className="h-full bg-white rounded-full relative" style={{ width: `${progress}%` }} />
-          </div>
-          <div className="flex items-center justify-between text-white text-[10px] tracking-widest font-light mt-1">
-            <button onClick={handleTogglePlay} className="cursor-pointer transition hover:text-white/70 px-1 text-xs">
-              <i className={`fa-solid ${playing ? "fa-pause" : "fa-play"}`} />
-            </button>
-            <div className="time-display font-mono">
-              <span>{formatTime(currentTime)}</span> / <span>{formatTime(duration)}</span>
+        {isImage ? (
+          <img src={video.url} alt="" className="w-full h-full object-cover md:object-contain" />
+        ) : (
+          <>
+            <video
+              ref={videoRef}
+              className="w-full h-full object-cover md:object-contain cursor-pointer"
+              loop
+              playsInline
+              preload={everVisible ? "auto" : "none"}
+              src={video.url}
+              onClick={handleTogglePlay}
+              onTimeUpdate={handleTimeUpdate}
+            />
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30">
+              <div
+                className="bg-black/40 text-white w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300"
+                style={{ opacity: showOverlayIcon ? 1 : 0, transform: showOverlayIcon ? "scale(1)" : "scale(0.75)" }}
+              >
+                <i className="fa-solid fa-play text-xl ml-1" />
+              </div>
             </div>
-          </div>
-        </div>
+            {/* Touch devices have no :hover, so these controls default to visible and only
+                hide-until-hover on md+ (mouse) screens — otherwise mobile users could never
+                see or use the scrubber/time display at all. */}
+            <div className="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col gap-2 z-40 opacity-100 md:opacity-0 md:group-hover/player:opacity-100 transition-opacity duration-300 select-none">
+              <div
+                onClick={handleSeek}
+                className="w-full h-1.5 bg-white/20 rounded-full cursor-pointer relative progress-container"
+              >
+                <div className="h-full bg-white rounded-full relative" style={{ width: `${progress}%` }} />
+              </div>
+              <div className="flex items-center justify-between text-white text-[10px] tracking-widest font-light mt-1">
+                <button onClick={handleTogglePlay} className="cursor-pointer transition hover:text-white/70 px-1 text-xs">
+                  <i className={`fa-solid ${playing ? "fa-pause" : "fa-play"}`} />
+                </button>
+                <div className="time-display font-mono">
+                  <span>{formatTime(currentTime)}</span> / <span>{formatTime(duration)}</span>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {showComments ? (

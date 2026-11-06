@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { uploadToCloudinary, createMoment } from "../lib/api";
-import { validateVideoFile } from "../lib/fileValidation";
+import { validateMomentFile } from "../lib/fileValidation";
 import { notify } from "../lib/notify";
 import { useLanguage } from "../lib/i18n/languageContext";
 
@@ -16,10 +16,10 @@ export default function UploadMomentModal({ open, onClose, onUploaded }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!file) {
-      notify(s.selectVideo);
+      notify(s.selectMedia);
       return;
     }
-    const validationError = validateVideoFile(file);
+    const validationError = validateMomentFile(file);
     if (validationError) {
       notify(validationError);
       return;
@@ -64,7 +64,7 @@ export default function UploadMomentModal({ open, onClose, onUploaded }) {
           <div className="relative w-full h-36 border border-dashed border-gray-400/40 flex flex-col items-center justify-center p-4 bg-gray-50 hover:bg-gray-400/10 transition-colors cursor-pointer group rounded-sm">
             <input
               type="file"
-              accept="video/*"
+              accept="video/*,image/*"
               required
               onChange={(e) => setFile(e.target.files[0] || null)}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
@@ -72,7 +72,7 @@ export default function UploadMomentModal({ open, onClose, onUploaded }) {
             {!file ? (
               <div className="text-center flex flex-col items-center gap-1 pointer-events-none">
                 <i className="fa-solid fa-cloud-arrow-up text-gray-400 text-lg group-hover:text-black transition-colors" />
-                <p className="text-[10px] font-bold tracking-widest uppercase text-black">{s.chooseVideo}</p>
+                <p className="text-[10px] font-bold tracking-widest uppercase text-black">{s.chooseMedia}</p>
                 <p className="text-[9px] text-gray-400 font-light">{s.format}</p>
               </div>
             ) : (

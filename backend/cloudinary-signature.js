@@ -6,7 +6,9 @@ import { getAuthUser } from "./_auth.js";
 // security boundary here — Cloudinary's signature only proves *that* we authorized
 // these exact params, so the server must be the one choosing them.
 const UPLOAD_TYPES = {
-  moment: { folder: "zara/moments", resourceType: "video", adminOnly: false },
+  // "auto": moments can be a video or a photo — Cloudinary detects which from the
+  // uploaded file itself, same as "training" below.
+  moment: { folder: "zara/moments", resourceType: "auto", adminOnly: false },
   avatar: { folder: "zara/avatars", resourceType: "image", adminOnly: false },
   briefing: { folder: "zara/briefings", resourceType: "video", adminOnly: true },
   energy: { folder: "zara/energy", resourceType: "video", adminOnly: true },
