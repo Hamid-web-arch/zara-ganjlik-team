@@ -9,7 +9,9 @@ const DEFAULT_AVATAR =
   "https://upload.wikimedia.org/wikipedia/commons/7/7c/Profile_avatar_placeholder_large.png";
 
 const BREAKPOINTS = {
-  480: { slidesPerView: 2.2, spaceBetween: 20 },
+  // Below this, the default slidesPerView/spaceBetween (set on <Swiper> itself) applies.
+  360: { slidesPerView: 2.2, spaceBetween: 14 },
+  480: { slidesPerView: 2.6, spaceBetween: 18 },
   768: { slidesPerView: 3.2, spaceBetween: 24 },
   1024: { slidesPerView: 4, spaceBetween: 30 },
   1440: { slidesPerView: 5, spaceBetween: 35 },
@@ -37,8 +39,8 @@ export default function TeamSwiper({ collectionName, section, swiperClass, prevC
     <div className="relative w-full">
       <Swiper
         modules={[Navigation, FreeMode, Mousewheel]}
-        slidesPerView={1.5}
-        spaceBetween={16}
+        slidesPerView={1.8}
+        spaceBetween={12}
         grabCursor
         freeMode={{ enabled: true, sticky: false, momentumBounce: false }}
         mousewheel={{ forceToAxis: true }}
@@ -49,7 +51,7 @@ export default function TeamSwiper({ collectionName, section, swiperClass, prevC
       >
         {filtered.map((member, index) => (
           <SwiperSlide key={index} className="group cursor-pointer !flex !flex-col !items-center !justify-center !text-center !h-auto">
-            <div className="rounded-full overflow-hidden bg-white/5 mb-4 border border-white/5 relative select-none w-40 h-40 min-w-40 min-h-40 flex items-center justify-center">
+            <div className="rounded-full overflow-hidden bg-white/5 mb-4 border border-white/5 relative select-none w-24 h-24 min-w-24 min-h-24 sm:w-32 sm:h-32 sm:min-w-32 sm:min-h-32 md:w-40 md:h-40 md:min-w-40 md:min-h-40 flex items-center justify-center">
               <img
                 src={member.image || DEFAULT_AVATAR}
                 alt={member.name || ""}
