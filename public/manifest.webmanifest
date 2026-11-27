@@ -1,0 +1,17 @@
+{
+  "name": "Zara Ganjlik Mall — Staff Portal",
+  "short_name": "GNC Staff",
+  "description": "Zara Ganjlik Mall komandası üçün qrafik, təlimlər, brifinqlər və komanda anları.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

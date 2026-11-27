@@ -73,7 +73,7 @@ export default function MomentCard({
 
     observer.observe(card);
     return () => observer.disconnect();
-  }, [containerRef, hasInteractedRef]);
+  }, [containerRef, hasInteractedRef, isImage]);
 
   const handleTogglePlay = () => {
     hasInteractedRef.current = true;
