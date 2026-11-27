@@ -1,0 +1,580 @@
+import { notify, confirmAsync } from "../lib/notify";
+import { useEffect, useRef, useState } from "react";
+import { getSchedule, putSchedule, listMembers } from "../lib/api";
+import { normalizeName, parseScheduleWorkbook } from "../lib/scheduleParser";
+import { useLanguage } from "../lib/i18n/languageContext";
+
+const DAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const HOURS = Array.from({ length: 16 }, (_, i) => 6 + i); // 06:00–21:00, matches StaffSchedule.jsx
+
+function emptyDay() {
+  return { hours: {}, total: "", note: "" };
+}
+function emptyDays() {
+  return Object.fromEntries(DAY_KEYS.map((k) => [k, emptyDay()]));
+}
+
+// The stored shape ({hours: [{hour, code}], total, note}) vs. the editor's own shape
+// (hours keyed by hour number, for O(1) cell lookups) — converted at the load/save boundary.
+function toEditableDay(day) {
+  const hours = {};
+  (day?.hours || []).forEach(({ hour, code }) => {
+    hours[hour] = code;
+  });
+  return { hours, total: day?.total ?? "", note: day?.note ?? "" };
+}
+function fromEditableDay(day) {
+  const hours = Object.entries(day.hours)
+    .filter(([, code]) => String(code || "").trim() !== "")
+    .map(([hour, code]) => ({ hour: Number(hour), code: String(code).trim() }))
+    .sort((a, b) => a.hour - b.hour);
+  return { hours, total: String(day.total ?? "").trim(), note: String(day.note ?? "").trim() || null };
+}
+
+function tabClass(active) {
+  return active
+    ? "border border-zinc-900 bg-zinc-900 text-white text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition cursor-pointer"
+    : "border border-zinc-200 bg-transparent text-zinc-400 text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition hover:border-zinc-400 cursor-pointer";
+}
+
+function UploadTab({ s, onSaved }) {
+  const [file, setFile] = useState(null);
+  const [weekLabel, setWeekLabel] = useState("");
+  const [uploading, setUploading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!file) {
+      notify(s.noFile);
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const [XLSX, staffMembers, crewMembers] = await Promise.all([
+        import("xlsx"),
+        listMembers("staff"),
+        listMembers("crew"),
+      ]);
+
+      const employeeNames = [];
+      const seen = new Set();
+      [...staffMembers, ...crewMembers].forEach((member) => {
+        const name = (member.name || "").trim();
+        const key = normalizeName(name);
+        if (name && !seen.has(key)) {
+          seen.add(key);
+          employeeNames.push({ key, displayName: name });
+        }
+      });
+
+      const arrayBuffer = await file.arrayBuffer();
+      const workbook = XLSX.read(arrayBuffer, { type: "array" });
+      const { byEmployee, conflicts } = parseScheduleWorkbook(XLSX, workbook, employeeNames);
+      const matchedCount = Object.keys(byEmployee).length;
+
+      const undetailedCount = Object.values(byEmployee).filter((entry) =>
+        Object.values(entry.days).some((day) => (day.hours?.length || 0) === 0 && Number(day.total) > 0)
+      ).length;
+
+      await putSchedule(weekLabel.trim(), byEmployee);
+      await onSaved();
+      setFile(null);
+
+      let message = s.success.replace("{m}", matchedCount).replace("{t}", employeeNames.length);
+      if (undetailedCount > 0) {
+        message += `\n\n${s.warnUndetailed.replace("{n}", undetailedCount)}`;
+      }
+      if (conflicts.length > 0) {
+        const names = conflicts.map((c) => c.name).join(", ");
+        message += `\n\n${s.warnConflicts.replace("{n}", conflicts.length).replace("{names}", names)}`;
+      }
+      notify(message);
+    } catch (error) {
+      console.error("Qrafik yüklənərkən xəta:", error);
+      notify(s.saveError ? s.saveError + error.message : error.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col md:flex-row gap-4 items-start md:items-end">
+      <div className="flex-1 space-y-2 w-full">
+        <label className="text-[9px] uppercase tracking-widest text-zinc-400 block">{s.weekLabel}</label>
+        <input
+          type="text"
+          value={weekLabel}
+          onChange={(e) => setWeekLabel(e.target.value)}
+          placeholder="13.07 - 19.07.2026"
+          className="w-full bg-transparent border-b border-zinc-200 py-3 text-[10px] tracking-widest outline-none focus:border-zinc-900 transition-all text-zinc-900"
+        />
+      </div>
+      <div className="flex-1 space-y-2 w-full">
+        <label className="text-[9px] uppercase tracking-widest text-zinc-400 block">{s.excelFile}</label>
+        <input
+          type="file"
+          accept=".xlsx,.xls"
+          onChange={(e) => setFile(e.target.files[0] || null)}
+          className="w-full bg-zinc-50 border border-zinc-200 py-3 px-4 text-[9px] outline-none cursor-pointer text-zinc-700"
+        />
+      </div>
+      <button
+        type="submit"
+        disabled={uploading}
+        className="bg-zinc-900 text-white px-8 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40 whitespace-nowrap"
+      >
+        {uploading ? s.uploading : s.upload}
+      </button>
+    </form>
+  );
+}
+
+function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
+  const { t } = useLanguage();
+  const es = s.editor;
+  const dayNames = t.staffSchedule.days;
+
+  const [members, setMembers] = useState([]);
+  const [loadingMembers, setLoadingMembers] = useState(true);
+  const [selected, setSelected] = useState("");
+  const [weekLabel, setWeekLabel] = useState("");
+  const weekLabelTouched = useRef(false);
+  const [days, setDays] = useState(emptyDays);
+  const [weeklyTotal, setWeeklyTotal] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [checked, setChecked] = useState(() => new Set());
+  const [fillFrom, setFillFrom] = useState(HOURS[0]);
+  const [fillTo, setFillTo] = useState(HOURS[HOURS.length - 1]);
+  const [fillCode, setFillCode] = useState("");
+  const cellRefs = useRef({});
+
+  useEffect(() => {
+    Promise.all([listMembers("staff"), listMembers("crew")])
+      .then(([staff, crew]) => {
+        const seen = new Set();
+        const list = [];
+        [...staff, ...crew].forEach((m) => {
+          const name = (m.name || "").trim();
+          const key = normalizeName(name);
+          if (name && !seen.has(key)) {
+            seen.add(key);
+            list.push({ key, name, role: m.role || "" });
+          }
+        });
+        list.sort((a, b) => a.name.localeCompare(b.name));
+        setMembers(list);
+      })
+      .catch((error) => console.error("İşçi siyahısı yüklənərkən xəta:", error))
+      .finally(() => setLoadingMembers(false));
+  }, []);
+
+  useEffect(() => {
+    if (scheduleData && !weekLabelTouched.current) setWeekLabel(scheduleData.weekLabel || "");
+  }, [scheduleData]);
+
+  const loadEmployee = (key) => {
+    const entry = scheduleData?.byEmployee?.[key];
+    const nextDays = emptyDays();
+    DAY_KEYS.forEach((dk) => {
+      nextDays[dk] = toEditableDay(entry?.days?.[dk]);
+    });
+    setDays(nextDays);
+    setWeeklyTotal(entry?.weeklyTotal ?? "");
+    setChecked(new Set());
+    setDirty(false);
+    setSelected(key);
+  };
+
+  const handleSelectEmployee = async (key) => {
+    if (dirty && selected) {
+      if (!(await confirmAsync(es.unsavedConfirm))) return;
+    }
+    if (!key) {
+      setSelected("");
+      return;
+    }
+    loadEmployee(key);
+  };
+
+  const setCell = (dayKey, hour, code) => {
+    setDays((prev) => ({ ...prev, [dayKey]: { ...prev[dayKey], hours: { ...prev[dayKey].hours, [hour]: code } } }));
+    setDirty(true);
+  };
+  const setDayField = (dayKey, field, value) => {
+    setDays((prev) => ({ ...prev, [dayKey]: { ...prev[dayKey], [field]: value } }));
+    setDirty(true);
+  };
+
+  const toggleChecked = (dayKey) => {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(dayKey)) next.delete(dayKey);
+      else next.add(dayKey);
+      return next;
+    });
+  };
+  const toggleCheckAll = () => {
+    setChecked((prev) => (prev.size === DAY_KEYS.length ? new Set() : new Set(DAY_KEYS)));
+  };
+
+  const applyFill = () => {
+    if (checked.size === 0) {
+      notify(es.selectDaysFirst);
+      return;
+    }
+    const from = Math.min(fillFrom, fillTo);
+    const to = Math.max(fillFrom, fillTo);
+    setDays((prev) => {
+      const next = { ...prev };
+      checked.forEach((dayKey) => {
+        const hours = { ...next[dayKey].hours };
+        for (let h = from; h <= to; h++) hours[h] = fillCode;
+        next[dayKey] = { ...next[dayKey], hours };
+      });
+      return next;
+    });
+    setDirty(true);
+  };
+
+  const clearSelected = () => {
+    if (checked.size === 0) {
+      notify(es.selectDaysFirst);
+      return;
+    }
+    setDays((prev) => {
+      const next = { ...prev };
+      checked.forEach((dayKey) => {
+        next[dayKey] = emptyDay();
+      });
+      return next;
+    });
+    setDirty(true);
+  };
+
+  const clearAll = () => {
+    setDays(emptyDays());
+    setWeeklyTotal("");
+    setDirty(true);
+  };
+
+  const handleKeyNav = (e, dayIdx, hourIdx) => {
+    const moves = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
+    const move = moves[e.key];
+    if (!move) return;
+    const nextDay = dayIdx + move[0];
+    const nextHour = hourIdx + move[1];
+    const target = cellRefs.current[`${nextDay}-${nextHour}`];
+    if (!target) return;
+    e.preventDefault();
+    target.focus();
+    target.select?.();
+  };
+
+  const handleSave = async () => {
+    if (!selected) return;
+    setSaving(true);
+    try {
+      const fresh = await getSchedule(); // merge onto the latest snapshot, not a possibly-stale one
+      const byEmployee = { ...(fresh?.byEmployee || {}) };
+      const employeeDays = {};
+      DAY_KEYS.forEach((dk) => {
+        employeeDays[dk] = fromEditableDay(days[dk]);
+      });
+      byEmployee[selected] = { days: employeeDays, weeklyTotal: String(weeklyTotal ?? "").trim() || null };
+      const label = weekLabel.trim() || fresh?.weekLabel || "";
+      await putSchedule(label, byEmployee);
+      setDirty(false);
+      notify(es.saved);
+      onSaved();
+    } catch (error) {
+      console.error("Qrafik yadda saxlanarkən xəta:", error);
+      notify(es.saveError + error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loadingMembers || loadingSchedule) {
+    return <p className="text-[10px] uppercase tracking-widest text-zinc-400 animate-pulse">{es.loading}</p>;
+  }
+
+  if (members.length === 0) {
+    return <p className="text-[10px] uppercase tracking-widest text-zinc-400">{es.noEmployees}</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row gap-4 md:items-end">
+        <div className="flex-1 space-y-2 w-full">
+          <label className="text-[9px] uppercase tracking-widest text-zinc-400 block">{es.pickEmployee}</label>
+          <select
+            value={selected}
+            onChange={(e) => handleSelectEmployee(e.target.value)}
+            className="w-full bg-transparent border-b border-zinc-200 py-3 text-[10px] tracking-widest outline-none focus:border-zinc-900 transition-all text-zinc-900"
+          >
+            <option value="">{es.pickPlaceholder}</option>
+            {members.map((m) => (
+              <option key={m.key} value={m.key}>
+                {m.name}
+                {m.role ? ` — ${m.role}` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex-1 space-y-2 w-full">
+          <label className="text-[9px] uppercase tracking-widest text-zinc-400 block">{es.weekLabel}</label>
+          <input
+            type="text"
+            value={weekLabel}
+            onChange={(e) => {
+              weekLabelTouched.current = true;
+              setWeekLabel(e.target.value);
+            }}
+            placeholder="13.07 - 19.07.2026"
+            className="w-full bg-transparent border-b border-zinc-200 py-3 text-[10px] tracking-widest outline-none focus:border-zinc-900 transition-all text-zinc-900"
+          />
+        </div>
+        <div className="flex-1 space-y-2 w-full">
+          <label className="text-[9px] uppercase tracking-widest text-zinc-400 block">{es.weeklyTotal}</label>
+          <input
+            type="text"
+            value={weeklyTotal}
+            onChange={(e) => {
+              setWeeklyTotal(e.target.value);
+              setDirty(true);
+            }}
+            className="w-full bg-transparent border-b border-zinc-200 py-3 text-[10px] tracking-widest outline-none focus:border-zinc-900 transition-all text-zinc-900"
+          />
+        </div>
+      </div>
+
+      {!selected ? (
+        <p className="text-[10px] uppercase tracking-widest text-zinc-300 py-8 text-center">{es.pickPlaceholder}</p>
+      ) : (
+        <>
+          <p className="text-[9px] text-zinc-400 tracking-wide">{es.hint}</p>
+
+          {/* Quick-fill toolbar: check the day rows below, then paint a code across an
+              hour range for all of them at once — the Excel-like "fill handle" shortcut
+              a manager actually wants instead of typing every cell by hand. */}
+          <div className="flex flex-wrap items-end gap-3 bg-zinc-50 border border-zinc-200 p-4 rounded-sm">
+            <div className="space-y-1">
+              <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillFrom}</label>
+              <select
+                value={fillFrom}
+                onChange={(e) => setFillFrom(Number(e.target.value))}
+                className="bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none"
+              >
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, "0")}:00
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillTo}</label>
+              <select
+                value={fillTo}
+                onChange={(e) => setFillTo(Number(e.target.value))}
+                className="bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none"
+              >
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, "0")}:00
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillCode}</label>
+              <input
+                type="text"
+                value={fillCode}
+                onChange={(e) => setFillCode(e.target.value)}
+                maxLength={6}
+                className="w-20 bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none uppercase"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={applyFill}
+              className="bg-zinc-900 text-white text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-zinc-700 transition cursor-pointer"
+            >
+              {es.apply}
+            </button>
+            <button
+              type="button"
+              onClick={clearSelected}
+              className="border border-zinc-300 text-zinc-600 text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition cursor-pointer"
+            >
+              {es.clearSelected}
+            </button>
+            <button
+              type="button"
+              onClick={clearAll}
+              className="ml-auto border border-zinc-300 text-zinc-500 text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition cursor-pointer"
+            >
+              {es.clearAll}
+            </button>
+          </div>
+
+          <div className="overflow-x-auto border border-zinc-200 rounded-sm">
+            <table className="w-full text-left border-collapse min-w-[1100px]">
+              <thead>
+                <tr className="border-b border-zinc-200 bg-zinc-50 text-[8px] uppercase tracking-[0.15em] text-zinc-400">
+                  <th className="p-2 text-center">
+                    <input
+                      type="checkbox"
+                      checked={checked.size === DAY_KEYS.length}
+                      onChange={toggleCheckAll}
+                      title={es.selectAll}
+                      className="cursor-pointer"
+                    />
+                  </th>
+                  <th className="p-2 pr-4 whitespace-nowrap sticky left-0 bg-zinc-50">{es.day}</th>
+                  {HOURS.map((h) => (
+                    <th key={h} className="p-1 text-center font-normal w-11">
+                      {String(h).padStart(2, "0")}
+                    </th>
+                  ))}
+                  <th className="p-2 text-center w-16">{es.total}</th>
+                  <th className="p-2 text-left w-40">{es.note}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {DAY_KEYS.map((dayKey, dayIdx) => {
+                  const day = days[dayKey];
+                  const filledCount = Object.values(day.hours).filter((c) => String(c || "").trim() !== "").length;
+                  return (
+                    <tr key={dayKey} className="border-b border-zinc-100">
+                      <td className="p-2 text-center">
+                        <input
+                          type="checkbox"
+                          checked={checked.has(dayKey)}
+                          onChange={() => toggleChecked(dayKey)}
+                          className="cursor-pointer"
+                        />
+                      </td>
+                      <td className="p-2 pr-4 text-[10px] text-zinc-700 whitespace-nowrap sticky left-0 bg-white">
+                        {dayNames[dayKey]}
+                      </td>
+                      {HOURS.map((h, hourIdx) => (
+                        <td key={h} className="p-0.5">
+                          <input
+                            ref={(el) => {
+                              cellRefs.current[`${dayIdx}-${hourIdx}`] = el;
+                            }}
+                            type="text"
+                            value={day.hours[h] || ""}
+                            onChange={(e) => setCell(dayKey, h, e.target.value)}
+                            onKeyDown={(e) => handleKeyNav(e, dayIdx, hourIdx)}
+                            onFocus={(e) => e.target.select()}
+                            maxLength={4}
+                            className="w-11 text-center text-[9px] uppercase py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                          />
+                        </td>
+                      ))}
+                      <td className="p-1">
+                        <input
+                          type="text"
+                          value={day.total}
+                          onChange={(e) => setDayField(dayKey, "total", e.target.value)}
+                          placeholder={filledCount > 0 ? String(filledCount) : ""}
+                          className="w-14 text-center text-[9px] py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                        />
+                      </td>
+                      <td className="p-1">
+                        <input
+                          type="text"
+                          list="moments-schedule-note-presets"
+                          value={day.note}
+                          onChange={(e) => setDayField(dayKey, "note", e.target.value)}
+                          placeholder={es.notePh}
+                          className="w-36 text-[9px] py-2 px-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <datalist id="moments-schedule-note-presets">
+              <option value="off" />
+              <option value="vacation" />
+              <option value="sick leave" />
+              <option value="ld" />
+              <option value="absent" />
+            </datalist>
+          </div>
+          <p className="text-[8px] text-zinc-400 tracking-wide">{es.noteHint}</p>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-zinc-900 text-white px-10 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40"
+            >
+              {saving ? es.saving : es.save}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function AdminSchedulePanel() {
+  const { t } = useLanguage();
+  const s = t.adminPanel.schedule;
+  const [tab, setTab] = useState("upload");
+  const [scheduleData, setScheduleData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = () => {
+    setLoading(true);
+    return getSchedule()
+      .then((data) => setScheduleData(data || { weekLabel: "", byEmployee: {} }))
+      .catch((error) => console.error("Qrafik yüklənərkən xəta:", error))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  const employeeCount = Object.keys(scheduleData?.byEmployee || {}).length;
+
+  return (
+    <div className="bg-white border border-zinc-200 p-4 md:p-8 rounded-sm">
+      <div className="border-b border-zinc-200 pb-4 mb-6">
+        <h2 className="font-sync text-xs tracking-widest uppercase text-zinc-900">{s.title}</h2>
+        <p className="text-[9px] uppercase tracking-widest text-zinc-400 mt-1">{s.desc}</p>
+        {scheduleData && (
+          <p className="text-[9px] text-zinc-500 mt-2">
+            {s.current} <span className="text-zinc-900">{scheduleData.weekLabel || s.untitledWeek}</span> —{" "}
+            {s.foundFor.replace("{n}", employeeCount)}
+          </p>
+        )}
+      </div>
+
+      <div className="flex gap-2 mb-6 select-none">
+        <button type="button" onClick={() => setTab("upload")} className={tabClass(tab === "upload")}>
+          {s.tabUpload}
+        </button>
+        <button type="button" onClick={() => setTab("manual")} className={tabClass(tab === "manual")}>
+          {s.tabManual}
+        </button>
+      </div>
+
+      {tab === "upload" ? (
+        <UploadTab s={s} onSaved={refresh} />
+      ) : (
+        <ManualEditorTab s={s} scheduleData={scheduleData} loadingSchedule={loading} onSaved={refresh} />
+      )}
+    </div>
+  );
+}

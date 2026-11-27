@@ -7,7 +7,7 @@ import { useAuthGuard } from "../hooks/useAuthGuard";
 import { useAuth } from "../lib/authState";
 import MemberSection from "../components/MemberSection";
 import AdminMomentsPanel from "../components/AdminMomentsPanel";
-import AdminScheduleUpload from "../components/AdminScheduleUpload";
+import AdminSchedulePanel from "../components/AdminSchedulePanel";
 import EnergyVideoUpload from "../components/EnergyVideoUpload";
 import AdminBriefingUpload from "../components/AdminBriefingUpload";
 import AdminTrainingPanel from "../components/AdminTrainingPanel";
@@ -175,24 +175,27 @@ export default function AdminPage() {
   const isGeneralAdmin = profile?.kind === "owner";
   const permissions = profile?.permissions || [];
   const ALL_SECTIONS = [
-    { id: "hero", label: s.hero.title, render: () => <HeroSettingsSection /> },
-    { id: "energy", label: s.energy.title, render: () => <EnergyVideoUpload /> },
-    { id: "schedule", label: s.schedule.title, render: () => <AdminScheduleUpload /> },
-    { id: "moments", label: s.moments.title, render: () => <AdminMomentsPanel /> },
-    { id: "briefings", label: s.briefings.title, render: () => <AdminBriefingUpload /> },
-    { id: "trainings", label: s.trainings.title, render: () => <AdminTrainingPanel /> },
+    { id: "hero", icon: "fa-image", label: s.hero.title, render: () => <HeroSettingsSection /> },
+    { id: "energy", icon: "fa-video", label: s.energy.title, render: () => <EnergyVideoUpload /> },
+    { id: "schedule", icon: "fa-calendar-days", label: s.schedule.title, render: () => <AdminSchedulePanel /> },
+    { id: "moments", icon: "fa-film", label: s.moments.title, render: () => <AdminMomentsPanel /> },
+    { id: "briefings", icon: "fa-bullhorn", label: s.briefings.title, render: () => <AdminBriefingUpload /> },
+    { id: "trainings", icon: "fa-graduation-cap", label: s.trainings.title, render: () => <AdminTrainingPanel /> },
     {
       id: "crew",
+      icon: "fa-users",
       label: s.members.manageCrew,
       render: () => <MemberSection collectionName="crew" heading={s.members.manageCrew} entityName="Crew" />,
     },
     {
       id: "staff",
+      icon: "fa-user-tie",
       label: s.members.manageStaff,
       render: () => <MemberSection collectionName="staff" heading={s.members.manageStaff} entityName="Staff" />,
     },
     {
       id: "owner",
+      icon: "fa-user-shield",
       label: s.members.manageOwner,
       generalAdminOnly: true,
       // kind="owner": never shown on the public homepage (it only ever queries
@@ -250,10 +253,11 @@ export default function AdminPage() {
                   setSection(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`block w-full text-left px-6 py-4 text-[10px] uppercase tracking-[0.2em] border-b border-zinc-100 transition ${
+                className={`flex items-center gap-3 w-full text-left px-6 py-4 text-[10px] uppercase tracking-[0.2em] border-b border-zinc-100 transition ${
                   item.id === active?.id ? "bg-zinc-900 text-white" : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
                 }`}
               >
+                <i className={`fa-solid ${item.icon} w-4 text-center`} />
                 {item.label}
               </button>
             ))}
@@ -280,12 +284,13 @@ export default function AdminPage() {
               key={item.id}
               type="button"
               onClick={() => setSection(item.id)}
-              className={`text-left whitespace-nowrap px-6 py-4 text-[10px] uppercase tracking-[0.2em] border-b border-zinc-100 transition shrink-0 ${
+              className={`flex items-center gap-3 text-left whitespace-nowrap px-6 py-4 text-[10px] uppercase tracking-[0.2em] border-b border-zinc-100 transition shrink-0 ${
                 item.id === active?.id
                   ? "bg-zinc-900 text-white"
                   : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
               }`}
             >
+              <i className={`fa-solid ${item.icon} w-4 text-center`} />
               {item.label}
             </button>
           ))}
