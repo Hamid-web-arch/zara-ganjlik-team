@@ -31,6 +31,24 @@ function fromEditableDay(day) {
   return { hours, total: String(day.total ?? "").trim(), note: String(day.note ?? "").trim() || null };
 }
 
+// Builds the full grid's in-memory state from the member list + the stored schedule:
+// grid[employeeKey][dayKey] = editable day, weeklyTotals[employeeKey] = string. Passing an
+// empty byEmployee (e.g. {} from "Create New") gives every member a blank week.
+function buildGrid(members, byEmployee) {
+  const grid = {};
+  const weeklyTotals = {};
+  members.forEach((m) => {
+    const entry = byEmployee?.[m.key];
+    const dayMap = {};
+    DAY_KEYS.forEach((dk) => {
+      dayMap[dk] = toEditableDay(entry?.days?.[dk]);
+    });
+    grid[m.key] = dayMap;
+    weeklyTotals[m.key] = entry?.weeklyTotal ?? "";
+  });
+  return { grid, weeklyTotals };
+}
+
 function tabClass(active) {
   return active
     ? "border border-zinc-900 bg-zinc-900 text-white text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition cursor-pointer"
@@ -527,6 +545,400 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
   );
 }
 
+// Excel-like full-sheet editor: every employee is a row, one day tab is visible at a
+// time (16 hour columns, same as the single-employee editor), and Save writes every
+// employee's whole week at once — the "create a new schedule from scratch" surface the
+// Upload tab's file dialog used to be the only way to reach.
+function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
+  const { t } = useLanguage();
+  const es = s.editor;
+  const dayNames = t.staffSchedule.days;
+
+  const [members, setMembers] = useState([]);
+  const [loadingMembers, setLoadingMembers] = useState(true);
+  const [weekLabel, setWeekLabel] = useState("");
+  const weekLabelTouched = useRef(false);
+  const [activeDay, setActiveDay] = useState(DAY_KEYS[0]);
+  const [grid, setGrid] = useState({});
+  const [weeklyTotals, setWeeklyTotals] = useState({});
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [checked, setChecked] = useState(() => new Set());
+  const [fillFrom, setFillFrom] = useState(HOURS[0]);
+  const [fillTo, setFillTo] = useState(HOURS[HOURS.length - 1]);
+  const [fillCode, setFillCode] = useState("");
+  const cellRefs = useRef({});
+  const initializedRef = useRef(false);
+
+  useEffect(() => {
+    Promise.all([listMembers("staff"), listMembers("crew")])
+      .then(([staff, crew]) => {
+        const seen = new Set();
+        const list = [];
+        [...staff, ...crew].forEach((m) => {
+          const name = (m.name || "").trim();
+          const key = normalizeName(name);
+          if (name && !seen.has(key)) {
+            seen.add(key);
+            list.push({ key, name, role: m.role || "" });
+          }
+        });
+        list.sort((a, b) => a.name.localeCompare(b.name));
+        setMembers(list);
+      })
+      .catch((error) => console.error("İşçi siyahısı yüklənərkən xəta:", error))
+      .finally(() => setLoadingMembers(false));
+  }, []);
+
+  // Built once members + the stored schedule are both in hand. Deliberately not re-run on
+  // every scheduleData refresh after that (Save already applies local state directly) —
+  // re-deriving here would discard whatever's in progress on another day's tab.
+  useEffect(() => {
+    if (initializedRef.current || loadingMembers || loadingSchedule || members.length === 0) return;
+    const { grid: nextGrid, weeklyTotals: nextTotals } = buildGrid(members, scheduleData?.byEmployee);
+    setGrid(nextGrid);
+    setWeeklyTotals(nextTotals);
+    if (!weekLabelTouched.current) setWeekLabel(scheduleData?.weekLabel || "");
+    initializedRef.current = true;
+  }, [loadingMembers, loadingSchedule, members, scheduleData]);
+
+  const handleCreateNew = async () => {
+    if (dirty && !(await confirmAsync(es.newConfirm))) return;
+    const { grid: blankGrid, weeklyTotals: blankTotals } = buildGrid(members, {});
+    setGrid(blankGrid);
+    setWeeklyTotals(blankTotals);
+    weekLabelTouched.current = true;
+    setWeekLabel("");
+    setChecked(new Set());
+    setDirty(true);
+  };
+
+  const setCell = (empKey, hour, code) => {
+    setGrid((prev) => ({
+      ...prev,
+      [empKey]: {
+        ...prev[empKey],
+        [activeDay]: { ...prev[empKey][activeDay], hours: { ...prev[empKey][activeDay].hours, [hour]: code } },
+      },
+    }));
+    setDirty(true);
+  };
+  const setDayField = (empKey, field, value) => {
+    setGrid((prev) => ({
+      ...prev,
+      [empKey]: { ...prev[empKey], [activeDay]: { ...prev[empKey][activeDay], [field]: value } },
+    }));
+    setDirty(true);
+  };
+  const setWeeklyTotal = (empKey, value) => {
+    setWeeklyTotals((prev) => ({ ...prev, [empKey]: value }));
+    setDirty(true);
+  };
+
+  const toggleChecked = (empKey) => {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(empKey)) next.delete(empKey);
+      else next.add(empKey);
+      return next;
+    });
+  };
+  const toggleCheckAll = () => {
+    setChecked((prev) => (prev.size === members.length ? new Set() : new Set(members.map((m) => m.key))));
+  };
+
+  const applyFill = () => {
+    if (checked.size === 0) {
+      notify(es.selectRowsFirst);
+      return;
+    }
+    const from = Math.min(fillFrom, fillTo);
+    const to = Math.max(fillFrom, fillTo);
+    setGrid((prev) => {
+      const next = { ...prev };
+      checked.forEach((empKey) => {
+        const day = next[empKey][activeDay];
+        const hours = { ...day.hours };
+        for (let h = from; h <= to; h++) hours[h] = fillCode;
+        next[empKey] = { ...next[empKey], [activeDay]: { ...day, hours } };
+      });
+      return next;
+    });
+    setDirty(true);
+  };
+
+  const clearSelected = () => {
+    if (checked.size === 0) {
+      notify(es.selectRowsFirst);
+      return;
+    }
+    setGrid((prev) => {
+      const next = { ...prev };
+      checked.forEach((empKey) => {
+        next[empKey] = { ...next[empKey], [activeDay]: emptyDay() };
+      });
+      return next;
+    });
+    setDirty(true);
+  };
+
+  // Rows are employees here (not days, as in the single-employee tab) — Up/Down walks
+  // the employee column, Left/Right the hour columns, same Excel-style feel either way.
+  const handleKeyNav = (e, empIdx, hourIdx) => {
+    const moves = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
+    const move = moves[e.key];
+    if (!move) return;
+    const target = cellRefs.current[`${empIdx + move[0]}-${hourIdx + move[1]}`];
+    if (!target) return;
+    e.preventDefault();
+    target.focus();
+    target.select?.();
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const fresh = await getSchedule(); // merge onto the latest snapshot, not a possibly-stale one
+      const byEmployee = { ...(fresh?.byEmployee || {}) };
+      members.forEach((m) => {
+        const employeeDays = {};
+        DAY_KEYS.forEach((dk) => {
+          employeeDays[dk] = fromEditableDay(grid[m.key][dk]);
+        });
+        byEmployee[m.key] = { days: employeeDays, weeklyTotal: String(weeklyTotals[m.key] ?? "").trim() || null };
+      });
+      const label = weekLabel.trim() || fresh?.weekLabel || "";
+      await putSchedule(label, byEmployee);
+      setDirty(false);
+      notify(es.savedAll);
+      onSaved();
+    } catch (error) {
+      console.error("Qrafik yadda saxlanarkən xəta:", error);
+      notify(es.saveError + error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loadingMembers || loadingSchedule || !initializedRef.current) {
+    return <p className="text-[10px] uppercase tracking-widest text-zinc-400 animate-pulse">{es.loading}</p>;
+  }
+
+  if (members.length === 0) {
+    return <p className="text-[10px] uppercase tracking-widest text-zinc-400">{es.noEmployees}</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row gap-4 md:items-end">
+        <div className="flex-1 space-y-2 w-full">
+          <label className="text-[9px] uppercase tracking-widest text-zinc-400 block">{es.weekLabel}</label>
+          <input
+            type="text"
+            value={weekLabel}
+            onChange={(e) => {
+              weekLabelTouched.current = true;
+              setWeekLabel(e.target.value);
+            }}
+            placeholder="13.07 - 19.07.2026"
+            className="w-full bg-transparent border-b border-zinc-200 py-3 text-[10px] tracking-widest outline-none focus:border-zinc-900 transition-all text-zinc-900"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={handleCreateNew}
+          className="border border-zinc-900 text-zinc-900 text-[9px] font-bold uppercase tracking-widest px-6 py-3 hover:bg-zinc-900 hover:text-white transition cursor-pointer whitespace-nowrap"
+        >
+          {es.createNew}
+        </button>
+      </div>
+
+      <p className="text-[9px] text-zinc-400 tracking-wide">{es.gridDesc}</p>
+
+      <div className="flex flex-wrap gap-2 select-none">
+        {DAY_KEYS.map((dayKey) => (
+          <button
+            key={dayKey}
+            type="button"
+            onClick={() => setActiveDay(dayKey)}
+            className={tabClass(activeDay === dayKey)}
+          >
+            {dayNames[dayKey]}
+          </button>
+        ))}
+      </div>
+
+      {/* Quick-fill toolbar: check employee rows below, then paint a code across an hour
+          range for all of them at once, on the currently active day. */}
+      <div className="flex flex-wrap items-end gap-3 bg-zinc-50 border border-zinc-200 p-4 rounded-sm">
+        <div className="space-y-1">
+          <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillFrom}</label>
+          <select
+            value={fillFrom}
+            onChange={(e) => setFillFrom(Number(e.target.value))}
+            className="bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none"
+          >
+            {HOURS.map((h) => (
+              <option key={h} value={h}>
+                {String(h).padStart(2, "0")}:00
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillTo}</label>
+          <select
+            value={fillTo}
+            onChange={(e) => setFillTo(Number(e.target.value))}
+            className="bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none"
+          >
+            {HOURS.map((h) => (
+              <option key={h} value={h}>
+                {String(h).padStart(2, "0")}:00
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillCode}</label>
+          <input
+            type="text"
+            value={fillCode}
+            onChange={(e) => setFillCode(e.target.value)}
+            maxLength={6}
+            className="w-20 bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none uppercase"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={applyFill}
+          className="bg-zinc-900 text-white text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-zinc-700 transition cursor-pointer"
+        >
+          {es.apply}
+        </button>
+        <button
+          type="button"
+          onClick={clearSelected}
+          className="border border-zinc-300 text-zinc-600 text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition cursor-pointer"
+        >
+          {es.clearSelected}
+        </button>
+      </div>
+
+      <div className="overflow-x-auto border border-zinc-200 rounded-sm">
+        <table className="w-full text-left border-collapse min-w-[1300px]">
+          <thead>
+            <tr className="border-b border-zinc-200 bg-zinc-50 text-[8px] uppercase tracking-[0.15em] text-zinc-400">
+              <th className="p-2 text-center">
+                <input
+                  type="checkbox"
+                  checked={checked.size === members.length}
+                  onChange={toggleCheckAll}
+                  title={es.selectAll}
+                  className="cursor-pointer"
+                />
+              </th>
+              <th className="p-2 pr-4 whitespace-nowrap sticky left-0 bg-zinc-50">{es.employee}</th>
+              {HOURS.map((h) => (
+                <th key={h} className="p-1 text-center font-normal w-11">
+                  {String(h).padStart(2, "0")}
+                </th>
+              ))}
+              <th className="p-2 text-center w-16">{es.total}</th>
+              <th className="p-2 text-left w-40">{es.note}</th>
+              <th className="p-2 text-center w-20">{es.weeklyTotal}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((m, empIdx) => {
+              const day = grid[m.key][activeDay];
+              const filledCount = Object.values(day.hours).filter((c) => String(c || "").trim() !== "").length;
+              return (
+                <tr key={m.key} className="border-b border-zinc-100">
+                  <td className="p-2 text-center">
+                    <input
+                      type="checkbox"
+                      checked={checked.has(m.key)}
+                      onChange={() => toggleChecked(m.key)}
+                      className="cursor-pointer"
+                    />
+                  </td>
+                  <td className="p-2 pr-4 text-[10px] text-zinc-700 whitespace-nowrap sticky left-0 bg-white">
+                    {m.name}
+                    {m.role ? <span className="text-zinc-400"> — {m.role}</span> : null}
+                  </td>
+                  {HOURS.map((h, hourIdx) => (
+                    <td key={h} className="p-0.5">
+                      <input
+                        ref={(el) => {
+                          cellRefs.current[`${empIdx}-${hourIdx}`] = el;
+                        }}
+                        type="text"
+                        value={day.hours[h] || ""}
+                        onChange={(e) => setCell(m.key, h, e.target.value)}
+                        onKeyDown={(e) => handleKeyNav(e, empIdx, hourIdx)}
+                        onFocus={(e) => e.target.select()}
+                        maxLength={4}
+                        className="w-11 text-center text-[9px] uppercase py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                      />
+                    </td>
+                  ))}
+                  <td className="p-1">
+                    <input
+                      type="text"
+                      value={day.total}
+                      onChange={(e) => setDayField(m.key, "total", e.target.value)}
+                      placeholder={filledCount > 0 ? String(filledCount) : ""}
+                      className="w-14 text-center text-[9px] py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                    />
+                  </td>
+                  <td className="p-1">
+                    <input
+                      type="text"
+                      list="moments-schedule-note-presets"
+                      value={day.note}
+                      onChange={(e) => setDayField(m.key, "note", e.target.value)}
+                      placeholder={es.notePh}
+                      className="w-36 text-[9px] py-2 px-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                    />
+                  </td>
+                  <td className="p-1">
+                    <input
+                      type="text"
+                      value={weeklyTotals[m.key] ?? ""}
+                      onChange={(e) => setWeeklyTotal(m.key, e.target.value)}
+                      className="w-16 text-center text-[9px] py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <datalist id="moments-schedule-note-presets">
+          <option value="off" />
+          <option value="vacation" />
+          <option value="sick leave" />
+          <option value="ld" />
+          <option value="absent" />
+        </datalist>
+      </div>
+      <p className="text-[8px] text-zinc-400 tracking-wide">{es.noteHint}</p>
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="bg-zinc-900 text-white px-10 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40"
+        >
+          {saving ? es.saving : es.save}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminSchedulePanel() {
   const { t } = useLanguage();
   const s = t.adminPanel.schedule;
@@ -565,14 +977,17 @@ export default function AdminSchedulePanel() {
         <button type="button" onClick={() => setTab("upload")} className={tabClass(tab === "upload")}>
           {s.tabUpload}
         </button>
+        <button type="button" onClick={() => setTab("grid")} className={tabClass(tab === "grid")}>
+          {s.tabGrid}
+        </button>
         <button type="button" onClick={() => setTab("manual")} className={tabClass(tab === "manual")}>
           {s.tabManual}
         </button>
       </div>
 
-      {tab === "upload" ? (
-        <UploadTab s={s} onSaved={refresh} />
-      ) : (
+      {tab === "upload" && <UploadTab s={s} onSaved={refresh} />}
+      {tab === "grid" && <GridEditorTab s={s} scheduleData={scheduleData} loadingSchedule={loading} onSaved={refresh} />}
+      {tab === "manual" && (
         <ManualEditorTab s={s} scheduleData={scheduleData} loadingSchedule={loading} onSaved={refresh} />
       )}
     </div>
