@@ -169,6 +169,7 @@ export const adminPanelStrings = {
         exporting: "HAZIRLANIR...",
         exportError: "İxrac xətası: ",
         exportJpegHint: "cari gün tabı",
+        allSections: "Hamısı",
       },
     },
     energy: {
@@ -402,6 +403,7 @@ export const adminPanelStrings = {
         exporting: "PREPARING...",
         exportError: "Export error: ",
         exportJpegHint: "current day tab",
+        allSections: "All",
       },
     },
     energy: {
@@ -635,6 +637,7 @@ export const adminPanelStrings = {
         exporting: "ПОДГОТОВКА...",
         exportError: "Ошибка экспорта: ",
         exportJpegHint: "текущая вкладка дня",
+        allSections: "Все",
       },
     },
     energy: {

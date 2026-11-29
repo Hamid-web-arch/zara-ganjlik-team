@@ -64,7 +64,7 @@ async function loadScopedMembers(scope) {
     if (!name || seen.has(key)) return;
     if (scope && m.section !== scope) return;
     seen.add(key);
-    list.push({ key, name, role: m.role || "" });
+    list.push({ key, name, role: m.role || "", section: m.section || "" });
   });
   list.sort((a, b) => a.name.localeCompare(b.name));
   return list;
@@ -562,6 +562,10 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
   const [fillFrom, setFillFrom] = useState(HOURS[0]);
   const [fillTo, setFillTo] = useState(HOURS[HOURS.length - 1]);
   const [fillCode, setFillCode] = useState("");
+  // Only meaningful when `scope` is null (the owner's Tam Cədvəl, or the always-unscoped
+  // Overview tab) — a scoped manager already only ever sees their own one section, so the
+  // filter row stays hidden for them instead of offering buttons that do nothing new.
+  const [sectionFilter, setSectionFilter] = useState("");
   const cellRefs = useRef({});
   const initializedRef = useRef(false);
 
@@ -572,6 +576,8 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
       .finally(() => setLoadingMembers(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
+
+  const visibleMembers = sectionFilter ? members.filter((m) => m.section === sectionFilter) : members;
 
   // Built once members + the stored schedule are both in hand. Deliberately not re-run on
   // every scheduleData refresh after that (Save already applies local state directly) —
@@ -627,7 +633,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
     });
   };
   const toggleCheckAll = () => {
-    setChecked((prev) => (prev.size === members.length ? new Set() : new Set(members.map((m) => m.key))));
+    setChecked((prev) => (prev.size === visibleMembers.length ? new Set() : new Set(visibleMembers.map((m) => m.key))));
   };
 
   const applyFill = () => {
@@ -754,6 +760,35 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
         ))}
       </div>
 
+      {/* Reading ~15-20 rows at once across all three sections is hard to scan — these
+          filter the table only (never what gets saved), so everyone sees one section at a
+          time if they want to. Hidden for an already-scoped manager (see `scope` above),
+          who only ever has one section's rows here anyway. */}
+      {!scope && (
+        <div className="flex flex-wrap gap-2 select-none">
+          <button type="button" onClick={() => setSectionFilter("")} className={tabClass(sectionFilter === "")}>
+            {es.allSections}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSectionFilter("woman")}
+            className={tabClass(sectionFilter === "woman")}
+          >
+            SRA
+          </button>
+          <button type="button" onClick={() => setSectionFilter("men")} className={tabClass(sectionFilter === "men")}>
+            CRO
+          </button>
+          <button
+            type="button"
+            onClick={() => setSectionFilter("kids")}
+            className={tabClass(sectionFilter === "kids")}
+          >
+            NIN
+          </button>
+        </div>
+      )}
+
       {/* Quick-fill toolbar: check employee rows below, then paint a code across an hour
           range for all of them at once, on the currently active day. */}
       {!readOnly && (
@@ -821,7 +856,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
                   <th className="p-2 text-center">
                     <input
                       type="checkbox"
-                      checked={checked.size === members.length}
+                      checked={checked.size === visibleMembers.length}
                       onChange={toggleCheckAll}
                       title={es.selectAll}
                       className="cursor-pointer"
@@ -840,7 +875,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
             </tr>
           </thead>
           <tbody>
-            {members.map((m, empIdx) => {
+            {visibleMembers.map((m, empIdx) => {
               const day = grid[m.key][activeDay];
               const filledCount = Object.values(day.hours).filter((c) => String(c || "").trim() !== "").length;
               return (
