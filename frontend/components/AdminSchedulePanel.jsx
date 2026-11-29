@@ -2,6 +2,7 @@ import { notify, confirmAsync } from "../lib/notify";
 import { useEffect, useRef, useState } from "react";
 import { getSchedule, putSchedule, listMembers } from "../lib/api";
 import { normalizeName, parseScheduleWorkbook } from "../lib/scheduleParser";
+import { exportScheduleXlsx, exportSchedulePdf, exportScheduleDocx, exportScheduleJpeg } from "../lib/scheduleExport";
 import { useLanguage } from "../lib/i18n/languageContext";
 
 const DAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -49,13 +50,33 @@ function buildGrid(members, byEmployee) {
   return { grid, weeklyTotals };
 }
 
+// Shared by all three tabs: staff+crew, deduplicated by normalized name, optionally
+// filtered to one department (`scope`) — a section-scoped manager (see AdminSchedulePanel
+// below) only ever sees/writes their own section's people, in every tab, including what an
+// uploaded Excel file is allowed to match against.
+async function loadScopedMembers(scope) {
+  const [staff, crew] = await Promise.all([listMembers("staff"), listMembers("crew")]);
+  const seen = new Set();
+  const list = [];
+  [...staff, ...crew].forEach((m) => {
+    const name = (m.name || "").trim();
+    const key = normalizeName(name);
+    if (!name || seen.has(key)) return;
+    if (scope && m.section !== scope) return;
+    seen.add(key);
+    list.push({ key, name, role: m.role || "" });
+  });
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  return list;
+}
+
 function tabClass(active) {
   return active
     ? "border border-zinc-900 bg-zinc-900 text-white text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition cursor-pointer"
     : "border border-zinc-200 bg-transparent text-zinc-400 text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition hover:border-zinc-400 cursor-pointer";
 }
 
-function UploadTab({ s, onSaved }) {
+function UploadTab({ s, onSaved, scope }) {
   const [file, setFile] = useState(null);
   const [weekLabel, setWeekLabel] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -69,22 +90,8 @@ function UploadTab({ s, onSaved }) {
 
     setUploading(true);
     try {
-      const [XLSX, staffMembers, crewMembers] = await Promise.all([
-        import("xlsx"),
-        listMembers("staff"),
-        listMembers("crew"),
-      ]);
-
-      const employeeNames = [];
-      const seen = new Set();
-      [...staffMembers, ...crewMembers].forEach((member) => {
-        const name = (member.name || "").trim();
-        const key = normalizeName(name);
-        if (name && !seen.has(key)) {
-          seen.add(key);
-          employeeNames.push({ key, displayName: name });
-        }
-      });
+      const [XLSX, scopedMembers] = await Promise.all([import("xlsx"), loadScopedMembers(scope)]);
+      const employeeNames = scopedMembers.map((m) => ({ key: m.key, displayName: m.name }));
 
       const arrayBuffer = await file.arrayBuffer();
       const workbook = XLSX.read(arrayBuffer, { type: "array" });
@@ -148,7 +155,7 @@ function UploadTab({ s, onSaved }) {
   );
 }
 
-function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
+function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope }) {
   const { t } = useLanguage();
   const es = s.editor;
   const dayNames = t.staffSchedule.days;
@@ -169,24 +176,12 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
   const cellRefs = useRef({});
 
   useEffect(() => {
-    Promise.all([listMembers("staff"), listMembers("crew")])
-      .then(([staff, crew]) => {
-        const seen = new Set();
-        const list = [];
-        [...staff, ...crew].forEach((m) => {
-          const name = (m.name || "").trim();
-          const key = normalizeName(name);
-          if (name && !seen.has(key)) {
-            seen.add(key);
-            list.push({ key, name, role: m.role || "" });
-          }
-        });
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        setMembers(list);
-      })
+    loadScopedMembers(scope)
+      .then(setMembers)
       .catch((error) => console.error("İşçi siyahısı yüklənərkən xəta:", error))
       .finally(() => setLoadingMembers(false));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
 
   useEffect(() => {
     if (scheduleData && !weekLabelTouched.current) setWeekLabel(scheduleData.weekLabel || "");
@@ -549,7 +544,7 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
 // time (16 hour columns, same as the single-employee editor), and Save writes every
 // employee's whole week at once — the "create a new schedule from scratch" surface the
 // Upload tab's file dialog used to be the only way to reach.
-function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
+function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readOnly = false, tableRef }) {
   const { t } = useLanguage();
   const es = s.editor;
   const dayNames = t.staffSchedule.days;
@@ -571,24 +566,12 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
   const initializedRef = useRef(false);
 
   useEffect(() => {
-    Promise.all([listMembers("staff"), listMembers("crew")])
-      .then(([staff, crew]) => {
-        const seen = new Set();
-        const list = [];
-        [...staff, ...crew].forEach((m) => {
-          const name = (m.name || "").trim();
-          const key = normalizeName(name);
-          if (name && !seen.has(key)) {
-            seen.add(key);
-            list.push({ key, name, role: m.role || "" });
-          }
-        });
-        list.sort((a, b) => a.name.localeCompare(b.name));
-        setMembers(list);
-      })
+    loadScopedMembers(scope)
+      .then(setMembers)
       .catch((error) => console.error("İşçi siyahısı yüklənərkən xəta:", error))
       .finally(() => setLoadingMembers(false));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
 
   // Built once members + the stored schedule are both in hand. Deliberately not re-run on
   // every scheduleData refresh after that (Save already applies local state directly) —
@@ -736,24 +719,27 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
           <input
             type="text"
             value={weekLabel}
+            disabled={readOnly}
             onChange={(e) => {
               weekLabelTouched.current = true;
               setWeekLabel(e.target.value);
             }}
             placeholder="13.07 - 19.07.2026"
-            className="w-full bg-transparent border-b border-zinc-200 py-3 text-[10px] tracking-widest outline-none focus:border-zinc-900 transition-all text-zinc-900"
+            className="w-full bg-transparent border-b border-zinc-200 py-3 text-[10px] tracking-widest outline-none focus:border-zinc-900 transition-all text-zinc-900 disabled:text-zinc-400"
           />
         </div>
-        <button
-          type="button"
-          onClick={handleCreateNew}
-          className="border border-zinc-900 text-zinc-900 text-[9px] font-bold uppercase tracking-widest px-6 py-3 hover:bg-zinc-900 hover:text-white transition cursor-pointer whitespace-nowrap"
-        >
-          {es.createNew}
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={handleCreateNew}
+            className="border border-zinc-900 text-zinc-900 text-[9px] font-bold uppercase tracking-widest px-6 py-3 hover:bg-zinc-900 hover:text-white transition cursor-pointer whitespace-nowrap"
+          >
+            {es.createNew}
+          </button>
+        )}
       </div>
 
-      <p className="text-[9px] text-zinc-400 tracking-wide">{es.gridDesc}</p>
+      <p className="text-[9px] text-zinc-400 tracking-wide">{readOnly ? es.overviewDesc : es.gridDesc}</p>
 
       <div className="flex flex-wrap gap-2 select-none">
         {DAY_KEYS.map((dayKey) => (
@@ -770,74 +756,78 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
 
       {/* Quick-fill toolbar: check employee rows below, then paint a code across an hour
           range for all of them at once, on the currently active day. */}
-      <div className="flex flex-wrap items-end gap-3 bg-zinc-50 border border-zinc-200 p-4 rounded-sm">
-        <div className="space-y-1">
-          <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillFrom}</label>
-          <select
-            value={fillFrom}
-            onChange={(e) => setFillFrom(Number(e.target.value))}
-            className="bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none"
+      {!readOnly && (
+        <div className="flex flex-wrap items-end gap-3 bg-zinc-50 border border-zinc-200 p-4 rounded-sm">
+          <div className="space-y-1">
+            <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillFrom}</label>
+            <select
+              value={fillFrom}
+              onChange={(e) => setFillFrom(Number(e.target.value))}
+              className="bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none"
+            >
+              {HOURS.map((h) => (
+                <option key={h} value={h}>
+                  {String(h).padStart(2, "0")}:00
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillTo}</label>
+            <select
+              value={fillTo}
+              onChange={(e) => setFillTo(Number(e.target.value))}
+              className="bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none"
+            >
+              {HOURS.map((h) => (
+                <option key={h} value={h}>
+                  {String(h).padStart(2, "0")}:00
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillCode}</label>
+            <input
+              type="text"
+              value={fillCode}
+              onChange={(e) => setFillCode(e.target.value)}
+              maxLength={6}
+              className="w-20 bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none uppercase"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={applyFill}
+            className="bg-zinc-900 text-white text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-zinc-700 transition cursor-pointer"
           >
-            {HOURS.map((h) => (
-              <option key={h} value={h}>
-                {String(h).padStart(2, "0")}:00
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1">
-          <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillTo}</label>
-          <select
-            value={fillTo}
-            onChange={(e) => setFillTo(Number(e.target.value))}
-            className="bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none"
+            {es.apply}
+          </button>
+          <button
+            type="button"
+            onClick={clearSelected}
+            className="border border-zinc-300 text-zinc-600 text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition cursor-pointer"
           >
-            {HOURS.map((h) => (
-              <option key={h} value={h}>
-                {String(h).padStart(2, "0")}:00
-              </option>
-            ))}
-          </select>
+            {es.clearSelected}
+          </button>
         </div>
-        <div className="space-y-1">
-          <label className="text-[8px] uppercase tracking-widest text-zinc-400 block">{es.fillCode}</label>
-          <input
-            type="text"
-            value={fillCode}
-            onChange={(e) => setFillCode(e.target.value)}
-            maxLength={6}
-            className="w-20 bg-white border border-zinc-200 text-[10px] px-2 py-2 outline-none uppercase"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={applyFill}
-          className="bg-zinc-900 text-white text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-zinc-700 transition cursor-pointer"
-        >
-          {es.apply}
-        </button>
-        <button
-          type="button"
-          onClick={clearSelected}
-          className="border border-zinc-300 text-zinc-600 text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition cursor-pointer"
-        >
-          {es.clearSelected}
-        </button>
-      </div>
+      )}
 
-      <div className="overflow-x-auto border border-zinc-200 rounded-sm">
+      <div ref={tableRef} className="overflow-x-auto border border-zinc-200 rounded-sm">
         <table className="w-full text-left border-collapse min-w-[1300px]">
           <thead>
             <tr className="border-b border-zinc-200 bg-zinc-50 text-[8px] uppercase tracking-[0.15em] text-zinc-400">
-              <th className="p-2 text-center">
-                <input
-                  type="checkbox"
-                  checked={checked.size === members.length}
-                  onChange={toggleCheckAll}
-                  title={es.selectAll}
-                  className="cursor-pointer"
-                />
-              </th>
+                {!readOnly && (
+                  <th className="p-2 text-center">
+                    <input
+                      type="checkbox"
+                      checked={checked.size === members.length}
+                      onChange={toggleCheckAll}
+                      title={es.selectAll}
+                      className="cursor-pointer"
+                    />
+                  </th>
+                )}
               <th className="p-2 pr-4 whitespace-nowrap sticky left-0 bg-zinc-50">{es.employee}</th>
               {HOURS.map((h) => (
                 <th key={h} className="p-1 text-center font-normal w-11">
@@ -855,14 +845,16 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
               const filledCount = Object.values(day.hours).filter((c) => String(c || "").trim() !== "").length;
               return (
                 <tr key={m.key} className="border-b border-zinc-100">
-                  <td className="p-2 text-center">
-                    <input
-                      type="checkbox"
-                      checked={checked.has(m.key)}
-                      onChange={() => toggleChecked(m.key)}
-                      className="cursor-pointer"
-                    />
-                  </td>
+                  {!readOnly && (
+                    <td className="p-2 text-center">
+                      <input
+                        type="checkbox"
+                        checked={checked.has(m.key)}
+                        onChange={() => toggleChecked(m.key)}
+                        className="cursor-pointer"
+                      />
+                    </td>
+                  )}
                   <td className="p-2 pr-4 text-[10px] text-zinc-700 whitespace-nowrap sticky left-0 bg-white">
                     {m.name}
                     {m.role ? <span className="text-zinc-400"> — {m.role}</span> : null}
@@ -875,11 +867,12 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
                         }}
                         type="text"
                         value={day.hours[h] || ""}
+                        disabled={readOnly}
                         onChange={(e) => setCell(m.key, h, e.target.value)}
                         onKeyDown={(e) => handleKeyNav(e, empIdx, hourIdx)}
                         onFocus={(e) => e.target.select()}
                         maxLength={4}
-                        className="w-11 text-center text-[9px] uppercase py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                        className="w-11 text-center text-[9px] uppercase py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:text-zinc-600"
                       />
                     </td>
                   ))}
@@ -887,9 +880,10 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
                     <input
                       type="text"
                       value={day.total}
+                      disabled={readOnly}
                       onChange={(e) => setDayField(m.key, "total", e.target.value)}
                       placeholder={filledCount > 0 ? String(filledCount) : ""}
-                      className="w-14 text-center text-[9px] py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                      className="w-14 text-center text-[9px] py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:text-zinc-600"
                     />
                   </td>
                   <td className="p-1">
@@ -897,17 +891,19 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
                       type="text"
                       list="moments-schedule-note-presets"
                       value={day.note}
+                      disabled={readOnly}
                       onChange={(e) => setDayField(m.key, "note", e.target.value)}
                       placeholder={es.notePh}
-                      className="w-36 text-[9px] py-2 px-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                      className="w-36 text-[9px] py-2 px-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:text-zinc-600"
                     />
                   </td>
                   <td className="p-1">
                     <input
                       type="text"
                       value={weeklyTotals[m.key] ?? ""}
+                      disabled={readOnly}
                       onChange={(e) => setWeeklyTotal(m.key, e.target.value)}
-                      className="w-16 text-center text-[9px] py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                      className="w-16 text-center text-[9px] py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:text-zinc-600"
                     />
                   </td>
                 </tr>
@@ -923,28 +919,105 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved }) {
           <option value="absent" />
         </datalist>
       </div>
-      <p className="text-[8px] text-zinc-400 tracking-wide">{es.noteHint}</p>
+      {!readOnly && <p className="text-[8px] text-zinc-400 tracking-wide">{es.noteHint}</p>}
 
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="bg-zinc-900 text-white px-10 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40"
-        >
-          {saving ? es.saving : es.save}
-        </button>
-      </div>
+      {!readOnly && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="bg-zinc-900 text-white px-10 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40"
+          >
+            {saving ? es.saving : es.save}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-export default function AdminSchedulePanel() {
+// Export dropdown: four lazy-loaded formats, all built from whatever is currently stored
+// (the Overview tab's unfiltered, read-only view) — never unsaved in-progress edits.
+function ExportMenu({ es, allMembers, scheduleData, dayNames, tableRef }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const run = async (fn) => {
+    setOpen(false);
+    setBusy(true);
+    try {
+      await fn();
+    } catch (error) {
+      console.error("Qrafik ixrac edilərkən xəta:", error);
+      notify(es.exportError + error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        disabled={busy}
+        className="border border-zinc-900 text-zinc-900 text-[9px] font-bold uppercase tracking-widest px-6 py-3 hover:bg-zinc-900 hover:text-white transition cursor-pointer disabled:opacity-40 whitespace-nowrap"
+      >
+        {busy ? es.exporting : es.export}
+      </button>
+      {open && (
+        <div className="absolute right-0 mt-1 bg-white border border-zinc-200 shadow-lg z-10 min-w-[160px]">
+          <button
+            type="button"
+            onClick={() => run(() => exportScheduleXlsx(allMembers, scheduleData, dayNames))}
+            className="block w-full text-left px-4 py-3 text-[9px] uppercase tracking-widest hover:bg-zinc-50 cursor-pointer"
+          >
+            Excel (.xlsx)
+          </button>
+          <button
+            type="button"
+            onClick={() => run(() => exportSchedulePdf(allMembers, scheduleData, dayNames))}
+            className="block w-full text-left px-4 py-3 text-[9px] uppercase tracking-widest hover:bg-zinc-50 cursor-pointer"
+          >
+            PDF (.pdf)
+          </button>
+          <button
+            type="button"
+            onClick={() => run(() => exportScheduleDocx(allMembers, scheduleData, dayNames))}
+            className="block w-full text-left px-4 py-3 text-[9px] uppercase tracking-widest hover:bg-zinc-50 cursor-pointer"
+          >
+            Word (.docx)
+          </button>
+          <button
+            type="button"
+            onClick={() => run(() => exportScheduleJpeg(tableRef.current, scheduleData?.weekLabel))}
+            disabled={!tableRef.current}
+            className="block w-full text-left px-4 py-3 text-[9px] uppercase tracking-widest hover:bg-zinc-50 cursor-pointer disabled:opacity-40"
+          >
+            Şəkil (.jpg){es.exportJpegHint ? <span className="block text-zinc-400 normal-case tracking-normal">{es.exportJpegHint}</span> : null}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function AdminSchedulePanel({ profile }) {
   const { t } = useLanguage();
   const s = t.adminPanel.schedule;
+  const es = s.editor;
   const [tab, setTab] = useState("upload");
   const [scheduleData, setScheduleData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [allMembers, setAllMembers] = useState([]);
+  const overviewTableRef = useRef(null);
+
+  // The owner always sees/writes every section; a department manager (section set on
+  // their own member row) is scoped to just that one in the Upload/Tam Cədvəl/Tək İşçi
+  // tabs — enforced again server-side in scheduleHandler, this is just what the UI offers.
+  const myScope = profile?.kind === "owner" ? null : profile?.section || null;
+  const scopeLabel = myScope ? t.adminPanel.members.sectionOptions?.[myScope] || myScope : null;
 
   const refresh = () => {
     setLoading(true);
@@ -956,6 +1029,9 @@ export default function AdminSchedulePanel() {
 
   useEffect(() => {
     refresh();
+    loadScopedMembers(null)
+      .then(setAllMembers)
+      .catch((error) => console.error("İşçi siyahısı yüklənərkən xəta:", error));
   }, []);
 
   const employeeCount = Object.keys(scheduleData?.byEmployee || {}).length;
@@ -971,24 +1047,50 @@ export default function AdminSchedulePanel() {
             {s.foundFor.replace("{n}", employeeCount)}
           </p>
         )}
+        {scopeLabel && (
+          <p className="text-[9px] mt-2 inline-block bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-sm">
+            {s.yourSection.replace("{section}", scopeLabel)}
+          </p>
+        )}
       </div>
 
-      <div className="flex gap-2 mb-6 select-none">
-        <button type="button" onClick={() => setTab("upload")} className={tabClass(tab === "upload")}>
-          {s.tabUpload}
-        </button>
-        <button type="button" onClick={() => setTab("grid")} className={tabClass(tab === "grid")}>
-          {s.tabGrid}
-        </button>
-        <button type="button" onClick={() => setTab("manual")} className={tabClass(tab === "manual")}>
-          {s.tabManual}
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-6 select-none">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setTab("upload")} className={tabClass(tab === "upload")}>
+            {s.tabUpload}
+          </button>
+          <button type="button" onClick={() => setTab("grid")} className={tabClass(tab === "grid")}>
+            {s.tabGrid}
+          </button>
+          <button type="button" onClick={() => setTab("manual")} className={tabClass(tab === "manual")}>
+            {s.tabManual}
+          </button>
+          <button type="button" onClick={() => setTab("overview")} className={tabClass(tab === "overview")}>
+            {s.tabOverview}
+          </button>
+        </div>
+        {tab === "overview" && (
+          <ExportMenu es={es} allMembers={allMembers} scheduleData={scheduleData} dayNames={t.staffSchedule.days} tableRef={overviewTableRef} />
+        )}
       </div>
 
-      {tab === "upload" && <UploadTab s={s} onSaved={refresh} />}
-      {tab === "grid" && <GridEditorTab s={s} scheduleData={scheduleData} loadingSchedule={loading} onSaved={refresh} />}
+      {tab === "upload" && <UploadTab s={s} onSaved={refresh} scope={myScope} />}
+      {tab === "grid" && (
+        <GridEditorTab s={s} scheduleData={scheduleData} loadingSchedule={loading} onSaved={refresh} scope={myScope} />
+      )}
       {tab === "manual" && (
-        <ManualEditorTab s={s} scheduleData={scheduleData} loadingSchedule={loading} onSaved={refresh} />
+        <ManualEditorTab s={s} scheduleData={scheduleData} loadingSchedule={loading} onSaved={refresh} scope={myScope} />
+      )}
+      {tab === "overview" && (
+        <GridEditorTab
+          s={s}
+          scheduleData={scheduleData}
+          loadingSchedule={loading}
+          onSaved={refresh}
+          scope={null}
+          readOnly
+          tableRef={overviewTableRef}
+        />
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { sql } from "./_db.js";
 import { requireAuth, requireAdmin, requirePermission, hashPassword } from "./_auth.js";
+import { normalizeName } from "./_scheduleNames.js";
 
 // Every data resource (members, moments, comments, briefings, settings, schedule) is
 // routed through this one catch-all file instead of one file per resource/action —
@@ -432,12 +433,37 @@ async function scheduleHandler(req, res) {
   }
 
   if (req.method === "PUT") {
-    if (!requirePermission(req, res, "schedule")) return;
+    const actor = requirePermission(req, res, "schedule");
+    if (!actor) return;
     const { weekLabel, byEmployee } = req.body || {};
-    const json = JSON.stringify(byEmployee || {});
+    let nextByEmployee = byEmployee || {};
+    let finalWeekLabel = weekLabel || "";
+
+    // The General Admin (and any schedule-admin not tied to one department) keeps
+    // unrestricted write access. A department manager (actor has a `section`) can only
+    // ever affect their own section's employees — enforced here, not just hidden in the
+    // UI, so a crafted request can't touch another department's week.
+    if (actor.kind !== "owner") {
+      const [actorRow] = await sql`select section from members where id = ${actor.id}::uuid`;
+      if (actorRow?.section) {
+        const members = await sql`select name, section from members where kind in ('staff', 'crew')`;
+        const sectionByName = new Map(members.map((m) => [normalizeName(m.name), m.section]));
+        const [fresh] = await sql`select week_label as "weekLabel", by_employee as "byEmployee" from work_schedule where id = 'current'`;
+        const merged = { ...(fresh?.byEmployee || {}) };
+        for (const [key, value] of Object.entries(nextByEmployee)) {
+          if (sectionByName.get(key) === actorRow.section) merged[key] = value;
+        }
+        nextByEmployee = merged;
+        // A department manager editing just their own section shouldn't be able to blank
+        // out the shared week label another section already set.
+        finalWeekLabel = weekLabel?.trim() || fresh?.weekLabel || "";
+      }
+    }
+
+    const json = JSON.stringify(nextByEmployee);
     await sql`
-      insert into work_schedule (id, week_label, by_employee) values ('current', ${weekLabel || ""}, ${json}::jsonb)
-      on conflict (id) do update set week_label = ${weekLabel || ""}, by_employee = ${json}::jsonb, uploaded_at = now()
+      insert into work_schedule (id, week_label, by_employee) values ('current', ${finalWeekLabel}, ${json}::jsonb)
+      on conflict (id) do update set week_label = ${finalWeekLabel}, by_employee = ${json}::jsonb, uploaded_at = now()
     `;
     return res.status(200).json({ success: true });
   }

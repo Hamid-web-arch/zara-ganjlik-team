@@ -28,6 +28,7 @@ function toProfile(member) {
     idCode: member.id_code,
     email: member.email,
     accessLevel: member.access_level,
+    section: member.section,
     image: member.image,
     mustResetPassword: member.must_reset_password,
     permissions: member.permissions || [],

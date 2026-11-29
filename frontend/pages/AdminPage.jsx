@@ -177,7 +177,7 @@ export default function AdminPage() {
   const ALL_SECTIONS = [
     { id: "hero", icon: "fa-image", label: s.hero.title, render: () => <HeroSettingsSection /> },
     { id: "energy", icon: "fa-video", label: s.energy.title, render: () => <EnergyVideoUpload /> },
-    { id: "schedule", icon: "fa-calendar-days", label: s.schedule.title, render: () => <AdminSchedulePanel /> },
+    { id: "schedule", icon: "fa-calendar-days", label: s.schedule.title, render: () => <AdminSchedulePanel profile={profile} /> },
     { id: "moments", icon: "fa-film", label: s.moments.title, render: () => <AdminMomentsPanel /> },
     { id: "briefings", icon: "fa-bullhorn", label: s.briefings.title, render: () => <AdminBriefingUpload /> },
     { id: "trainings", icon: "fa-graduation-cap", label: s.trainings.title, render: () => <AdminTrainingPanel /> },
