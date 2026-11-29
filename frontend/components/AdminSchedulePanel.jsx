@@ -70,6 +70,19 @@ async function loadScopedMembers(scope) {
   return list;
 }
 
+// A filled hour cell gets a visible blue highlight + bold dark text so a glance down the
+// column shows who's actually scheduled; an empty one stays a quiet gray instead of the
+// same pale gray-on-gray for both states (hard to read either way otherwise).
+function hourCellClass(hasValue) {
+  const base = "w-11 text-center text-[10px] font-bold uppercase py-2 border border-transparent outline-none transition-colors disabled:opacity-100";
+  return hasValue
+    ? `${base} bg-sky-50 text-sky-900 focus:border-sky-900 focus:bg-sky-100`
+    : `${base} bg-zinc-50 text-zinc-400 focus:border-zinc-900 focus:bg-white`;
+}
+
+const SIDE_FIELD_CLASS =
+  "text-[10px] font-medium text-zinc-900 py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:opacity-100";
+
 function tabClass(active) {
   return active
     ? "border border-zinc-900 bg-zinc-900 text-white text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition cursor-pointer"
@@ -437,7 +450,7 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope }) {
           <div className="overflow-x-auto border border-zinc-200 rounded-sm">
             <table className="w-full text-left border-collapse min-w-[1100px]">
               <thead>
-                <tr className="border-b border-zinc-200 bg-zinc-50 text-[8px] uppercase tracking-[0.15em] text-zinc-400">
+                <tr className="border-b border-zinc-200 bg-zinc-50 text-[9px] uppercase tracking-[0.15em] text-zinc-600">
                   <th className="p-2 text-center">
                     <input
                       type="checkbox"
@@ -471,7 +484,7 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope }) {
                           className="cursor-pointer"
                         />
                       </td>
-                      <td className="p-2 pr-4 text-[10px] text-zinc-700 whitespace-nowrap sticky left-0 bg-white">
+                      <td className="p-2 pr-4 text-[10px] font-semibold text-zinc-900 whitespace-nowrap sticky left-0 bg-white">
                         {dayNames[dayKey]}
                       </td>
                       {HOURS.map((h, hourIdx) => (
@@ -486,7 +499,7 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope }) {
                             onKeyDown={(e) => handleKeyNav(e, dayIdx, hourIdx)}
                             onFocus={(e) => e.target.select()}
                             maxLength={4}
-                            className="w-11 text-center text-[9px] uppercase py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                            className={hourCellClass(String(day.hours[h] || "").trim() !== "")}
                           />
                         </td>
                       ))}
@@ -496,7 +509,7 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope }) {
                           value={day.total}
                           onChange={(e) => setDayField(dayKey, "total", e.target.value)}
                           placeholder={filledCount > 0 ? String(filledCount) : ""}
-                          className="w-14 text-center text-[9px] py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                          className={`w-14 text-center ${SIDE_FIELD_CLASS}`}
                         />
                       </td>
                       <td className="p-1">
@@ -506,7 +519,7 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope }) {
                           value={day.note}
                           onChange={(e) => setDayField(dayKey, "note", e.target.value)}
                           placeholder={es.notePh}
-                          className="w-36 text-[9px] py-2 px-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors"
+                          className={`w-36 px-2 ${SIDE_FIELD_CLASS}`}
                         />
                       </td>
                     </tr>
@@ -851,7 +864,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
       <div ref={tableRef} className="overflow-x-auto border border-zinc-200 rounded-sm">
         <table className="w-full text-left border-collapse min-w-[1300px]">
           <thead>
-            <tr className="border-b border-zinc-200 bg-zinc-50 text-[8px] uppercase tracking-[0.15em] text-zinc-400">
+            <tr className="border-b border-zinc-200 bg-zinc-50 text-[9px] uppercase tracking-[0.15em] text-zinc-600">
                 {!readOnly && (
                   <th className="p-2 text-center">
                     <input
@@ -890,9 +903,9 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
                       />
                     </td>
                   )}
-                  <td className="p-2 pr-4 text-[10px] text-zinc-700 whitespace-nowrap sticky left-0 bg-white">
+                  <td className="p-2 pr-4 text-[10px] font-semibold text-zinc-900 whitespace-nowrap sticky left-0 bg-white">
                     {m.name}
-                    {m.role ? <span className="text-zinc-400"> — {m.role}</span> : null}
+                    {m.role ? <span className="text-zinc-500 font-normal"> — {m.role}</span> : null}
                   </td>
                   {HOURS.map((h, hourIdx) => (
                     <td key={h} className="p-0.5">
@@ -907,7 +920,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
                         onKeyDown={(e) => handleKeyNav(e, empIdx, hourIdx)}
                         onFocus={(e) => e.target.select()}
                         maxLength={4}
-                        className="w-11 text-center text-[9px] uppercase py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:text-zinc-600"
+                        className={hourCellClass(String(day.hours[h] || "").trim() !== "")}
                       />
                     </td>
                   ))}
@@ -918,7 +931,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
                       disabled={readOnly}
                       onChange={(e) => setDayField(m.key, "total", e.target.value)}
                       placeholder={filledCount > 0 ? String(filledCount) : ""}
-                      className="w-14 text-center text-[9px] py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:text-zinc-600"
+                      className={`w-14 text-center ${SIDE_FIELD_CLASS}`}
                     />
                   </td>
                   <td className="p-1">
@@ -929,7 +942,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
                       disabled={readOnly}
                       onChange={(e) => setDayField(m.key, "note", e.target.value)}
                       placeholder={es.notePh}
-                      className="w-36 text-[9px] py-2 px-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:text-zinc-600"
+                      className={`w-36 px-2 ${SIDE_FIELD_CLASS}`}
                     />
                   </td>
                   <td className="p-1">
@@ -938,7 +951,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
                       value={weeklyTotals[m.key] ?? ""}
                       disabled={readOnly}
                       onChange={(e) => setWeeklyTotal(m.key, e.target.value)}
-                      className="w-16 text-center text-[9px] py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:text-zinc-600"
+                      className={`w-16 text-center ${SIDE_FIELD_CLASS}`}
                     />
                   </td>
                 </tr>
