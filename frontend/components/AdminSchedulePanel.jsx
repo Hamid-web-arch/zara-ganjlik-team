@@ -74,14 +74,14 @@ async function loadScopedMembers(scope) {
 // column shows who's actually scheduled; an empty one stays a quiet gray instead of the
 // same pale gray-on-gray for both states (hard to read either way otherwise).
 function hourCellClass(hasValue) {
-  const base = "w-11 text-center text-[10px] font-bold uppercase py-2 border border-transparent outline-none transition-colors disabled:opacity-100";
+  const base = "w-11 text-center text-[10px] font-bold uppercase py-2 border rounded-sm outline-none transition-colors disabled:opacity-100";
   return hasValue
-    ? `${base} bg-sky-50 text-sky-900 focus:border-sky-900 focus:bg-sky-100`
-    : `${base} bg-zinc-50 text-zinc-400 focus:border-zinc-900 focus:bg-white`;
+    ? `${base} bg-sky-50 text-sky-900 border-sky-300 focus:border-sky-900 focus:bg-sky-100`
+    : `${base} bg-zinc-50 text-zinc-400 border-zinc-300 focus:border-zinc-900 focus:bg-white`;
 }
 
 const SIDE_FIELD_CLASS =
-  "text-[10px] font-medium text-zinc-900 py-2 bg-zinc-50 border border-transparent focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:opacity-100";
+  "text-[10px] font-medium text-zinc-900 py-2 bg-zinc-50 border border-zinc-300 rounded-sm focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:opacity-100";
 
 function tabClass(active) {
   return active
