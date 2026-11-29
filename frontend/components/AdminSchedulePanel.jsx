@@ -85,7 +85,7 @@ const SIDE_FIELD_CLASS =
 
 function tabClass(active) {
   return active
-    ? "border border-zinc-900 bg-zinc-900 text-white text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition cursor-pointer"
+    ? "border border-sky-600 bg-sky-600 text-white text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition cursor-pointer"
     : "border border-zinc-200 bg-transparent text-zinc-400 text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition hover:border-zinc-400 cursor-pointer";
 }
 
@@ -160,7 +160,7 @@ function UploadTab({ s, onSaved, scope }) {
       <button
         type="submit"
         disabled={uploading}
-        className="bg-zinc-900 text-white px-8 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40 whitespace-nowrap"
+        className="bg-sky-600 text-white px-8 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-sky-700 transition disabled:opacity-40 whitespace-nowrap"
       >
         {uploading ? s.uploading : s.upload}
       </button>
@@ -427,7 +427,7 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope }) {
             <button
               type="button"
               onClick={applyFill}
-              className="bg-zinc-900 text-white text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-zinc-700 transition cursor-pointer"
+              className="bg-sky-600 text-white text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-sky-700 transition cursor-pointer"
             >
               {es.apply}
             </button>
@@ -542,7 +542,7 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope }) {
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="bg-zinc-900 text-white px-10 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40"
+              className="bg-sky-600 text-white px-10 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-sky-700 transition disabled:opacity-40"
             >
               {saving ? es.saving : es.save}
             </button>
@@ -751,7 +751,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
           <button
             type="button"
             onClick={handleCreateNew}
-            className="border border-zinc-900 text-zinc-900 text-[9px] font-bold uppercase tracking-widest px-6 py-3 hover:bg-zinc-900 hover:text-white transition cursor-pointer whitespace-nowrap"
+            className="border border-sky-600 text-sky-600 text-[9px] font-bold uppercase tracking-widest px-6 py-3 hover:bg-sky-600 hover:text-white transition cursor-pointer whitespace-nowrap"
           >
             {es.createNew}
           </button>
@@ -847,7 +847,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
           <button
             type="button"
             onClick={applyFill}
-            className="bg-zinc-900 text-white text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-zinc-700 transition cursor-pointer"
+            className="bg-sky-600 text-white text-[9px] font-bold uppercase tracking-widest px-4 py-2 hover:bg-sky-700 transition cursor-pointer"
           >
             {es.apply}
           </button>
@@ -975,7 +975,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="bg-zinc-900 text-white px-10 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40"
+            className="bg-sky-600 text-white px-10 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-sky-700 transition disabled:opacity-40"
           >
             {saving ? es.saving : es.save}
           </button>
@@ -1010,7 +1010,7 @@ function ExportMenu({ es, allMembers, scheduleData, dayNames, tableRef }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         disabled={busy}
-        className="border border-zinc-900 text-zinc-900 text-[9px] font-bold uppercase tracking-widest px-6 py-3 hover:bg-zinc-900 hover:text-white transition cursor-pointer disabled:opacity-40 whitespace-nowrap"
+        className="border border-sky-600 text-sky-600 text-[9px] font-bold uppercase tracking-widest px-6 py-3 hover:bg-sky-600 hover:text-white transition cursor-pointer disabled:opacity-40 whitespace-nowrap"
       >
         {busy ? es.exporting : es.export}
       </button>

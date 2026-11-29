@@ -92,7 +92,7 @@ export default function AdminMomentsPanel() {
 
   const tabClass = (active) =>
     active
-      ? "border border-zinc-900 bg-zinc-900 text-white text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition cursor-pointer"
+      ? "border border-fuchsia-600 bg-fuchsia-600 text-white text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition cursor-pointer"
       : "border border-zinc-200 bg-transparent text-zinc-400 text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition hover:border-zinc-400 cursor-pointer";
 
   return (
@@ -166,7 +166,7 @@ export default function AdminMomentsPanel() {
                     <button
                       disabled={busyId === video.id}
                       onClick={() => handleApprove(video.id)}
-                      className="bg-zinc-900 text-white text-[9px] font-bold tracking-widest py-3 uppercase transition hover:bg-zinc-700 cursor-pointer disabled:opacity-40"
+                      className="bg-fuchsia-600 text-white text-[9px] font-bold tracking-widest py-3 uppercase transition hover:bg-fuchsia-700 cursor-pointer disabled:opacity-40"
                     >
                       {busyId === video.id ? s.wait : s.approve}
                     </button>

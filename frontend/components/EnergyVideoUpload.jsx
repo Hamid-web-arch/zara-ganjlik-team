@@ -75,7 +75,7 @@ export default function EnergyVideoUpload() {
         <button
           type="submit"
           disabled={uploading || !file}
-          className="bg-zinc-900 text-white px-8 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40 whitespace-nowrap"
+          className="bg-rose-600 text-white px-8 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-rose-700 transition disabled:opacity-40 whitespace-nowrap"
         >
           {uploading ? s.uploading : s.upload}
         </button>

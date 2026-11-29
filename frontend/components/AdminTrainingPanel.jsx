@@ -259,7 +259,7 @@ export default function AdminTrainingPanel() {
         <button
           type="submit"
           disabled={uploading}
-          className="bg-zinc-900 text-white px-8 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40"
+          className="bg-emerald-600 text-white px-8 py-3 text-[9px] font-bold uppercase tracking-widest hover:bg-emerald-700 transition disabled:opacity-40"
         >
           {uploading ? s.uploading : s.add}
         </button>

@@ -114,7 +114,7 @@ function HeroSettingsSection() {
           <button
             type="submit"
             disabled={saving}
-            className="bg-zinc-900 text-white px-12 py-4 text-[9px] font-bold uppercase tracking-widest hover:bg-zinc-700 transition disabled:opacity-40"
+            className="bg-violet-600 text-white px-12 py-4 text-[9px] font-bold uppercase tracking-widest hover:bg-violet-700 transition disabled:opacity-40"
           >
             {saving ? s.saving : s.save}
           </button>
@@ -123,6 +123,21 @@ function HeroSettingsSection() {
     </div>
   );
 }
+
+// One accent color per admin-panel section — used for its sidebar icon/active state, and
+// matched by that section's own component for its primary button(s), so each part of the
+// panel reads as its own area of color instead of the whole thing being black-on-white.
+const SECTION_COLORS = {
+  hero: { text: "text-violet-600", active: "bg-violet-600", hoverBg: "hover:bg-violet-50", hoverText: "hover:text-violet-700" },
+  energy: { text: "text-rose-600", active: "bg-rose-600", hoverBg: "hover:bg-rose-50", hoverText: "hover:text-rose-700" },
+  schedule: { text: "text-sky-600", active: "bg-sky-600", hoverBg: "hover:bg-sky-50", hoverText: "hover:text-sky-700" },
+  moments: { text: "text-fuchsia-600", active: "bg-fuchsia-600", hoverBg: "hover:bg-fuchsia-50", hoverText: "hover:text-fuchsia-700" },
+  briefings: { text: "text-amber-600", active: "bg-amber-600", hoverBg: "hover:bg-amber-50", hoverText: "hover:text-amber-700" },
+  trainings: { text: "text-emerald-600", active: "bg-emerald-600", hoverBg: "hover:bg-emerald-50", hoverText: "hover:text-emerald-700" },
+  crew: { text: "text-teal-600", active: "bg-teal-600", hoverBg: "hover:bg-teal-50", hoverText: "hover:text-teal-700" },
+  staff: { text: "text-indigo-600", active: "bg-indigo-600", hoverBg: "hover:bg-indigo-50", hoverText: "hover:text-indigo-700" },
+  owner: { text: "text-red-600", active: "bg-red-600", hoverBg: "hover:bg-red-50", hoverText: "hover:text-red-700" },
+};
 
 export default function AdminPage() {
   const navigate = useNavigate();
@@ -245,22 +260,26 @@ export default function AdminPage() {
 
         {mobileMenuOpen && (
           <div className="md:hidden border-b border-zinc-200 bg-white max-h-[70vh] overflow-y-auto">
-            {SECTIONS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setSection(item.id);
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex items-center gap-3 w-full text-left px-6 py-4 text-[10px] uppercase tracking-[0.2em] border-b border-zinc-100 transition ${
-                  item.id === active?.id ? "bg-zinc-900 text-white" : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-                }`}
-              >
-                <i className={`fa-solid ${item.icon} w-4 text-center`} />
-                {item.label}
-              </button>
-            ))}
+            {SECTIONS.map((item) => {
+              const c = SECTION_COLORS[item.id];
+              const isActive = item.id === active?.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSection(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`flex items-center gap-3 w-full text-left px-6 py-4 text-[10px] uppercase tracking-[0.2em] border-b border-zinc-100 transition ${
+                    isActive ? `${c.active} text-white` : `text-zinc-500 ${c.hoverBg} ${c.hoverText}`
+                  }`}
+                >
+                  <i className={`fa-solid ${item.icon} w-4 text-center ${isActive ? "" : c.text}`} />
+                  {item.label}
+                </button>
+              );
+            })}
             <div className="flex gap-2 p-4">
               <Link
                 to="/"
@@ -279,21 +298,23 @@ export default function AdminPage() {
         )}
 
         <nav className="hidden md:flex md:flex-col md:overflow-y-auto md:flex-1">
-          {SECTIONS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSection(item.id)}
-              className={`flex items-center gap-3 text-left whitespace-nowrap px-6 py-4 text-[10px] uppercase tracking-[0.2em] border-b border-zinc-100 transition shrink-0 ${
-                item.id === active?.id
-                  ? "bg-zinc-900 text-white"
-                  : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-              }`}
-            >
-              <i className={`fa-solid ${item.icon} w-4 text-center`} />
-              {item.label}
-            </button>
-          ))}
+          {SECTIONS.map((item) => {
+            const c = SECTION_COLORS[item.id];
+            const isActive = item.id === active?.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSection(item.id)}
+                className={`flex items-center gap-3 text-left whitespace-nowrap px-6 py-4 text-[10px] uppercase tracking-[0.2em] border-b border-zinc-100 transition shrink-0 ${
+                  isActive ? `${c.active} text-white` : `text-zinc-500 ${c.hoverBg} ${c.hoverText}`
+                }`}
+              >
+                <i className={`fa-solid ${item.icon} w-4 text-center ${isActive ? "" : c.text}`} />
+                {item.label}
+              </button>
+            );
+          })}
         </nav>
 
         <div className="hidden md:flex p-4 gap-2 border-t border-zinc-200">
@@ -312,8 +333,11 @@ export default function AdminPage() {
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0 p-6 md:p-10">
-        {active ? active.render() : <p className="text-[10px] uppercase tracking-widest text-zinc-400">{s.noAccess}</p>}
+      <main className="flex-1 min-w-0 flex flex-col">
+        {active && <div className={`h-1 ${SECTION_COLORS[active.id].active}`} />}
+        <div className="p-6 md:p-10">
+          {active ? active.render() : <p className="text-[10px] uppercase tracking-widest text-zinc-400">{s.noAccess}</p>}
+        </div>
       </main>
     </div>
   );

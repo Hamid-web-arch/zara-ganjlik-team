@@ -15,6 +15,13 @@ const DEFAULT_AVATAR =
   "https://upload.wikimedia.org/wikipedia/commons/7/7c/Profile_avatar_placeholder_large.png";
 
 const EMPTY_FORM = { name: "", role: "", idCode: "", email: "", password: "", accessLevel: "user", section: "" };
+// Matches AdminPage.jsx's SECTION_COLORS for the crew/staff/owner nav items — this
+// component renders all three (picked by `collectionName`), so the accent lives here too.
+const ACCENT = {
+  crew: { border: "hover:border-teal-600", bg: "hover:bg-teal-600", solid: "bg-teal-600 hover:bg-teal-700" },
+  staff: { border: "hover:border-indigo-600", bg: "hover:bg-indigo-600", solid: "bg-indigo-600 hover:bg-indigo-700" },
+  owner: { border: "hover:border-red-600", bg: "hover:bg-red-600", solid: "bg-red-600 hover:bg-red-700" },
+};
 const SECTIONS = ["woman", "men", "kids"];
 // Every grantable admin-panel section — kept in one place so the General Admin's
 // permission checklist and the sidebar filter (AdminPage.jsx) never drift apart.
@@ -26,6 +33,7 @@ export default function MemberSection({ collectionName, heading, entityName }) {
   const s = t.adminPanel.members;
   const { profile } = useAuth();
   const isGeneralAdmin = profile?.kind === "owner";
+  const accent = ACCENT[collectionName] || ACCENT.staff;
   // Owner accounts aren't sales staff, so the Woman/Men/Kids department doesn't apply.
   const needsSection = collectionName !== "owner";
   const [members, setMembers] = useState([]);
@@ -269,7 +277,7 @@ export default function MemberSection({ collectionName, heading, entityName }) {
         <button
           type="submit"
           disabled={saving}
-          className="border border-zinc-300 py-3 text-[9px] uppercase tracking-[0.4em] hover:bg-zinc-900 hover:text-white hover:border-zinc-900 transition-all md:col-span-2 lg:col-span-6 mt-2 disabled:opacity-40"
+          className={`border border-zinc-300 py-3 text-[9px] uppercase tracking-[0.4em] hover:text-white ${accent.bg} ${accent.border} transition-all md:col-span-2 lg:col-span-6 mt-2 disabled:opacity-40`}
         >
           {saving
             ? s.saving
@@ -431,7 +439,7 @@ export default function MemberSection({ collectionName, heading, entityName }) {
                 type="button"
                 onClick={handleSavePermissions}
                 disabled={permSaving}
-                className="text-[9px] font-bold uppercase tracking-widest bg-zinc-900 text-white px-5 py-3 hover:bg-zinc-700 transition disabled:opacity-40"
+                className={`text-[9px] font-bold uppercase tracking-widest text-white px-5 py-3 transition disabled:opacity-40 ${accent.solid}`}
               >
                 {permSaving ? s.saving : s.save}
               </button>
