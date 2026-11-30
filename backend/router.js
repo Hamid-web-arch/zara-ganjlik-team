@@ -56,6 +56,8 @@ export default async function handler(req, res) {
         return await scheduleHandler(req, res);
       case "trainings":
         return await trainingsHandler(req, res, rest);
+      case "messages":
+        return await messagesHandler(req, res);
       default:
         return res.status(404).json({ error: "Not found" });
     }
@@ -500,9 +502,58 @@ async function scheduleHandler(req, res) {
   return res.status(405).json({ error: "Method not allowed" });
 }
 
+// ---------- messages (admin → staff/crew one-off email broadcast) ----------
+async function messagesHandler(req, res) {
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (!requirePermission(req, res, "messages")) return;
+
+  const { subject, body, target } = req.body || {};
+  if (!subject?.trim() || !body?.trim()) {
+    return res.status(400).json({ error: "Mövzu və mətn tələb olunur." });
+  }
+
+  const candidates = await sql`select email, role, section from members where kind in ('staff', 'crew')`;
+  const recipients = candidates.filter((m) => matchesTarget(m, target));
+  if (recipients.length === 0) return res.status(400).json({ error: "Seçilən meyarlara uyğun işçi tapılmadı." });
+
+  await Promise.all(
+    recipients.map((m) =>
+      sendEmail({
+        to: m.email,
+        subject: subject.trim(),
+        html: `<p>${body.trim().replace(/\n/g, "<br/>")}</p>`,
+      })
+    )
+  );
+
+  return res.status(200).json({ success: true, count: recipients.length });
+}
+
 // ---------- trainings (documents/videos admins assign to staff/crew, with progress
 // tracking and an optional quiz) ----------
 const TRAINING_COLUMNS = `id, title, description, file_url as "fileUrl", file_name as "fileName", file_type as "fileType", target, quiz, created_at as "createdAt"`;
+
+async function notifyTargetedMembersNewTraining(title, target) {
+  try {
+    const candidates = await sql`select email, role, section from members where kind in ('staff', 'crew')`;
+    const recipients = candidates.filter((m) => matchesTarget(m, target));
+    if (recipients.length === 0) return;
+    const baseUrl = process.env.PUBLIC_URL || "https://zara-react.vercel.app";
+    await Promise.all(
+      recipients.map((m) =>
+        sendEmail({
+          to: m.email,
+          subject: "Yeni təlim əlavə olundu",
+          html: `<p>Sizə yeni bir təlim təyin olundu: <strong>${title}</strong></p><p><a href="${baseUrl}/staff-profile">Profilinizdə baxın</a></p>`,
+        })
+      )
+    );
+  } catch (error) {
+    // Same reasoning as notifyAdminsNewMoment — a failed notification shouldn't fail the
+    // training itself, it's already saved and visible to targeted members either way.
+    console.error("Təlim bildiriş e-poçtu göndərilmədi:", error);
+  }
+}
 
 async function trainingsHandler(req, res, [id]) {
   if (req.method === "GET" && !id) {
@@ -587,6 +638,7 @@ async function trainingsHandler(req, res, [id]) {
               ${targetJson}::jsonb, ${quizJson}::jsonb, ${admin.id}::uuid)
       returning ${sql.unsafe(TRAINING_COLUMNS)}
     `;
+    await notifyTargetedMembersNewTraining(row.title, target);
     return res.status(201).json(row);
   }
 
