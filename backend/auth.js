@@ -240,6 +240,6 @@ async function sendResetEmail(to, token) {
   await sendEmail({
     to,
     subject: "Şifrə bərpası",
-    html: `<p>Şifrənizi bərpa etmək üçün aşağıdakı linkə daxil olun (1 saat etibarlıdır):</p><p><a href="${link}">${link}</a></p>`,
+    html: `<p>Şifrənizi bərpa etmək üçün aşağıdakı linkə daxil olun (1 saat etibarlıdır):</p><p><a href="${link}">${link}</a></p><p style="color:#888;font-size:12px;margin-top:24px;">Əgər bu sorğunu siz göndərməmisinizsə, bu e-poçtu nəzərə almayın — heç bir əməliyyat aparılmayacaq.</p>`,
   });
 }
