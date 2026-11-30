@@ -41,7 +41,7 @@ export default function AdminTrainingPanel() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
-  const roles = [...new Set(members.map((m) => m.role).filter(Boolean))];
+  const roles = [...new Set(members.map((m) => m.role).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
   // The section and role checkboxes above double as filters here — picking "Woman" or
   // "SHO" narrows the search/pick list, they don't just add independent targets.
@@ -141,7 +141,16 @@ export default function AdminTrainingPanel() {
     }
   };
 
-  const checkboxRowClass = "flex items-center gap-2 text-[10px] text-zinc-600 cursor-pointer";
+  // Checkbox-as-chip: the native checkbox is visually hidden but still toggled by the
+  // label click (so keyboard/screen-reader behavior is untouched), the label itself is
+  // what shows selected vs not — much easier to scan than a loose row of bare checkboxes
+  // next to cryptic role codes.
+  const chipClass = (active) =>
+    `inline-flex items-center gap-1.5 text-[10px] font-medium px-3 py-1.5 rounded-full border cursor-pointer transition select-none ${
+      active
+        ? "bg-emerald-600 border-emerald-600 text-white"
+        : "bg-white border-zinc-200 text-zinc-600 hover:border-emerald-300 hover:text-emerald-700"
+    }`;
 
   return (
     <div className="bg-white border border-zinc-200 p-4 md:p-8 rounded-sm space-y-10">
@@ -191,10 +200,15 @@ export default function AdminTrainingPanel() {
 
           <div className="space-y-2">
             <span className="text-[8px] uppercase tracking-widest text-zinc-400 block">{s.bySection}</span>
-            <div className="flex flex-wrap gap-4">
+            <div className="flex flex-wrap gap-2">
               {SECTIONS.map((sec) => (
-                <label key={sec} className={checkboxRowClass}>
-                  <input type="checkbox" checked={targetSections.includes(sec)} onChange={() => toggleIn(setTargetSections)(sec)} />
+                <label key={sec} className={chipClass(targetSections.includes(sec))}>
+                  <input
+                    type="checkbox"
+                    checked={targetSections.includes(sec)}
+                    onChange={() => toggleIn(setTargetSections)(sec)}
+                    className="sr-only"
+                  />
                   {t.adminPanel.members.sectionOptions[sec]}
                 </label>
               ))}
@@ -204,10 +218,15 @@ export default function AdminTrainingPanel() {
           {roles.length > 0 && (
             <div className="space-y-2">
               <span className="text-[8px] uppercase tracking-widest text-zinc-400 block">{s.byRole}</span>
-              <div className="flex flex-wrap gap-4">
+              <div className="flex flex-wrap gap-2">
                 {roles.map((role) => (
-                  <label key={role} className={checkboxRowClass}>
-                    <input type="checkbox" checked={targetRoles.includes(role)} onChange={() => toggleIn(setTargetRoles)(role)} />
+                  <label key={role} className={chipClass(targetRoles.includes(role))}>
+                    <input
+                      type="checkbox"
+                      checked={targetRoles.includes(role)}
+                      onChange={() => toggleIn(setTargetRoles)(role)}
+                      className="sr-only"
+                    />
                     {role}
                   </label>
                 ))}
