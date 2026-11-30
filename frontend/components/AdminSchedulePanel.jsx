@@ -83,6 +83,42 @@ function hourCellClass(hasValue) {
 const SIDE_FIELD_CLASS =
   "text-[10px] font-medium text-zinc-900 py-2 bg-zinc-50 border border-zinc-300 rounded-sm focus:border-zinc-900 focus:bg-white outline-none transition-colors disabled:opacity-100";
 
+// Groups the many raw role codes (SHO, SHC, Cashier, J/cashier, CASHİER, SRK, VC, WD,
+// SDAM, SDM, SOPM, SOPAM, SOPSS, SGM...) into the handful of teams the real Excel roster
+// color-codes by manager/department — matches that file's spirit without hard-coding every
+// exact abbreviation (new ones keep working, just falling into "other").
+function roleBucket(role) {
+  // Strip combining marks after NFD so "CASHİER" (Turkish dotted İ) folds the same as
+  // "Cashier" instead of comparing as a different word.
+  const r = String(role || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+  if (!r) return "other";
+  if (r.includes("cashier")) return "cashier";
+  if (r === "srk") return "stockroom";
+  if (r === "shc") return "support";
+  if (r === "sho" || r === "sales assistant") return "floor";
+  if (["sgm", "sdm", "sopm", "sopam", "sopss", "vc", "wd", "sdam"].includes(r) || r.includes("manager")) return "management";
+  return "other";
+}
+
+const ROLE_COLORS = {
+  floor: { dot: "bg-sky-500", text: "text-sky-700" },
+  support: { dot: "bg-teal-500", text: "text-teal-700" },
+  cashier: { dot: "bg-amber-500", text: "text-amber-700" },
+  stockroom: { dot: "bg-orange-500", text: "text-orange-700" },
+  management: { dot: "bg-violet-500", text: "text-violet-700" },
+  other: { dot: "bg-zinc-300", text: "text-zinc-500" },
+};
+const ROLE_LEGEND = [
+  { bucket: "floor", label: "SHO / Sales assistant" },
+  { bucket: "support", label: "SHC" },
+  { bucket: "cashier", label: "Cashier / J-cashier" },
+  { bucket: "stockroom", label: "SRK" },
+  { bucket: "management", label: "VC / SDM / SGM..." },
+];
+
 function tabClass(active) {
   return active
     ? "border border-sky-600 bg-sky-600 text-white text-[9px] font-bold tracking-widest px-4 py-2 uppercase transition cursor-pointer"
@@ -802,6 +838,17 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
         </div>
       )}
 
+      {/* Legend for the colored dot next to each employee's name below — groups the many
+          raw role codes into the handful of teams the real Excel roster color-codes. */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {ROLE_LEGEND.map(({ bucket, label }) => (
+          <span key={bucket} className="flex items-center gap-1.5 text-[8px] uppercase tracking-widest text-zinc-400">
+            <span className={`inline-block w-2 h-2 rounded-full ${ROLE_COLORS[bucket].dot}`} />
+            {label}
+          </span>
+        ))}
+      </div>
+
       {/* Quick-fill toolbar: check employee rows below, then paint a code across an hour
           range for all of them at once, on the currently active day. */}
       {!readOnly && (
@@ -904,8 +951,9 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
                     </td>
                   )}
                   <td className="p-2 pr-4 text-[10px] font-semibold text-zinc-900 whitespace-nowrap sticky left-0 bg-white">
+                    <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle ${ROLE_COLORS[roleBucket(m.role)].dot}`} />
                     {m.name}
-                    {m.role ? <span className="text-zinc-500 font-normal"> — {m.role}</span> : null}
+                    {m.role ? <span className={`font-normal ${ROLE_COLORS[roleBucket(m.role)].text}`}> — {m.role}</span> : null}
                   </td>
                   {HOURS.map((h, hourIdx) => (
                     <td key={h} className="p-0.5">
