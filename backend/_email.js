@@ -9,10 +9,15 @@ export async function sendEmail({ to, subject, html }) {
   }
   const { Resend } = await import("resend");
   const resend = new Resend(apiKey);
-  await resend.emails.send({
+  // The SDK resolves with { data, error } instead of throwing on an API-side rejection
+  // (bad key, unverified sender domain, etc.) — left unchecked, that failure was
+  // completely silent: the request "succeeded" from our code's point of view while no
+  // email ever went out.
+  const { error } = await resend.emails.send({
     from: process.env.EMAIL_FROM || "Zara GNC <onboarding@resend.dev>",
     to,
     subject,
     html,
   });
+  if (error) console.error(`Resend e-poçtu göndərilmədi (mövzu: ${subject}):`, error);
 }
