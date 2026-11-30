@@ -11,6 +11,7 @@ import AdminSchedulePanel from "../components/AdminSchedulePanel";
 import EnergyVideoUpload from "../components/EnergyVideoUpload";
 import AdminBriefingUpload from "../components/AdminBriefingUpload";
 import AdminTrainingPanel from "../components/AdminTrainingPanel";
+import AdminMessagePanel from "../components/AdminMessagePanel";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { useLanguage } from "../lib/i18n/languageContext";
 
@@ -134,6 +135,7 @@ const SECTION_COLORS = {
   moments: { text: "text-fuchsia-600", active: "bg-fuchsia-600", hoverBg: "hover:bg-fuchsia-50", hoverText: "hover:text-fuchsia-700" },
   briefings: { text: "text-amber-600", active: "bg-amber-600", hoverBg: "hover:bg-amber-50", hoverText: "hover:text-amber-700" },
   trainings: { text: "text-emerald-600", active: "bg-emerald-600", hoverBg: "hover:bg-emerald-50", hoverText: "hover:text-emerald-700" },
+  messages: { text: "text-cyan-600", active: "bg-cyan-600", hoverBg: "hover:bg-cyan-50", hoverText: "hover:text-cyan-700" },
   crew: { text: "text-teal-600", active: "bg-teal-600", hoverBg: "hover:bg-teal-50", hoverText: "hover:text-teal-700" },
   staff: { text: "text-indigo-600", active: "bg-indigo-600", hoverBg: "hover:bg-indigo-50", hoverText: "hover:text-indigo-700" },
   owner: { text: "text-red-600", active: "bg-red-600", hoverBg: "hover:bg-red-50", hoverText: "hover:text-red-700" },
@@ -196,6 +198,7 @@ export default function AdminPage() {
     { id: "moments", icon: "fa-film", label: s.moments.title, render: () => <AdminMomentsPanel /> },
     { id: "briefings", icon: "fa-bullhorn", label: s.briefings.title, render: () => <AdminBriefingUpload /> },
     { id: "trainings", icon: "fa-graduation-cap", label: s.trainings.title, render: () => <AdminTrainingPanel /> },
+    { id: "messages", icon: "fa-envelope", label: s.messages.title, render: () => <AdminMessagePanel /> },
     {
       id: "crew",
       icon: "fa-users",

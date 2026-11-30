@@ -6,6 +6,135 @@ import { useLanguage } from "../lib/i18n/languageContext";
 
 const SECTIONS = ["woman", "men", "kids"];
 
+// Tailwind's scanner needs complete literal class names in the source, so the chip color
+// is picked from this lookup rather than built with `bg-${accent}-600` — a template string
+// like that would never match anything in the shipped CSS.
+const CHIP_ACCENTS = {
+  emerald: {
+    active: "bg-emerald-600 border-emerald-600 text-white",
+    inactive: "bg-white border-zinc-200 text-zinc-600 hover:border-emerald-300 hover:text-emerald-700",
+  },
+  cyan: {
+    active: "bg-cyan-600 border-cyan-600 text-white",
+    inactive: "bg-white border-zinc-200 text-zinc-600 hover:border-cyan-300 hover:text-cyan-700",
+  },
+};
+
+const toggleIn = (setFn) => (value) =>
+  setFn((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
+
+// Shared by AdminTrainingPanel (training targeting) and AdminMessagePanel (who gets the
+// email) — section chips, role chips, then a searchable specific-member list, all three
+// narrowing the same pickable-members pool together rather than acting as independent
+// filters stacked on top of each other.
+export function TargetPicker({
+  s,
+  t,
+  members,
+  targetSections,
+  setTargetSections,
+  targetRoles,
+  setTargetRoles,
+  targetMemberIds,
+  setTargetMemberIds,
+  memberSearch,
+  setMemberSearch,
+  accent = "emerald",
+}) {
+  const roles = [...new Set(members.map((m) => m.role).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const searchQuery = memberSearch.trim().toLowerCase();
+  const pickableMembers = members.filter((m) => {
+    if (targetSections.length > 0 && !targetSections.includes(m.section)) return false;
+    if (targetRoles.length > 0 && !targetRoles.includes(m.role)) return false;
+    if (searchQuery && !m.name.toLowerCase().includes(searchQuery)) return false;
+    return true;
+  });
+  const colors = CHIP_ACCENTS[accent] || CHIP_ACCENTS.emerald;
+  const chipClass = (active) =>
+    `inline-flex items-center gap-1.5 text-[10px] font-medium px-3 py-1.5 rounded-full border cursor-pointer transition select-none ${
+      active ? colors.active : colors.inactive
+    }`;
+
+  return (
+    <div className="bg-zinc-50 border border-zinc-200 rounded-sm p-4 space-y-4">
+      <p className="text-[9px] uppercase tracking-widest text-zinc-400">{s.targetTitle}</p>
+      <p className="text-[9px] text-zinc-400">{s.targetHint}</p>
+
+      <div className="space-y-2">
+        <span className="text-[8px] uppercase tracking-widest text-zinc-400 block">{s.bySection}</span>
+        <div className="flex flex-wrap gap-2">
+          {SECTIONS.map((sec) => (
+            <label key={sec} className={chipClass(targetSections.includes(sec))}>
+              <input
+                type="checkbox"
+                checked={targetSections.includes(sec)}
+                onChange={() => toggleIn(setTargetSections)(sec)}
+                className="sr-only"
+              />
+              {t.adminPanel.members.sectionOptions[sec]}
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {roles.length > 0 && (
+        <div className="space-y-2">
+          <span className="text-[8px] uppercase tracking-widest text-zinc-400 block">{s.byRole}</span>
+          <div className="flex flex-wrap gap-2">
+            {roles.map((role) => (
+              <label key={role} className={chipClass(targetRoles.includes(role))}>
+                <input
+                  type="checkbox"
+                  checked={targetRoles.includes(role)}
+                  onChange={() => toggleIn(setTargetRoles)(role)}
+                  className="sr-only"
+                />
+                {role}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {members.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-[8px] uppercase tracking-widest text-zinc-400 block">{s.byMember}</span>
+            {targetMemberIds.length > 0 && (
+              <span className="text-[8px] uppercase tracking-widest text-zinc-400 shrink-0">
+                {s.selectedCount.replace("{n}", targetMemberIds.length)}
+              </span>
+            )}
+          </div>
+          <input
+            type="text"
+            placeholder={s.searchPh}
+            value={memberSearch}
+            onChange={(e) => setMemberSearch(e.target.value)}
+            className="w-full bg-white border border-zinc-200 py-2 px-3 text-[10px] tracking-[0.1em] outline-none focus:border-zinc-900 text-zinc-900 placeholder:text-zinc-400"
+          />
+          <p className="text-[8px] uppercase tracking-widest text-zinc-400">{s.resultsCount.replace("{n}", pickableMembers.length)}</p>
+          <div className="max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1">
+            {pickableMembers.length === 0 && <p className="text-[9px] text-zinc-400 col-span-full py-2">{s.noResults}</p>}
+            {pickableMembers.map((m) => (
+              <label key={m.id} className="flex items-center gap-2 text-[12px] text-zinc-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={targetMemberIds.includes(m.id)}
+                  onChange={() => toggleIn(setTargetMemberIds)(m.id)}
+                />
+                <span className="truncate">
+                  {m.name} <span className="text-zinc-400">— {m.role}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function detectFileType(file) {
   const ext = file.name.split(".").pop()?.toLowerCase() || "";
   if (ext === "pdf") return "pdf";
@@ -41,18 +170,6 @@ export default function AdminTrainingPanel() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
-  const roles = [...new Set(members.map((m) => m.role).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-
-  // The section and role checkboxes above double as filters here — picking "Woman" or
-  // "SHO" narrows the search/pick list, they don't just add independent targets.
-  const searchQuery = memberSearch.trim().toLowerCase();
-  const pickableMembers = members.filter((m) => {
-    if (targetSections.length > 0 && !targetSections.includes(m.section)) return false;
-    if (targetRoles.length > 0 && !targetRoles.includes(m.role)) return false;
-    if (searchQuery && !m.name.toLowerCase().includes(searchQuery)) return false;
-    return true;
-  });
-
   const loadAll = async () => {
     setLoading(true);
     try {
@@ -69,9 +186,6 @@ export default function AdminTrainingPanel() {
   useEffect(() => {
     loadAll();
   }, []);
-
-  const toggleIn = (setFn) => (value) =>
-    setFn((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -141,17 +255,6 @@ export default function AdminTrainingPanel() {
     }
   };
 
-  // Checkbox-as-chip: the native checkbox is visually hidden but still toggled by the
-  // label click (so keyboard/screen-reader behavior is untouched), the label itself is
-  // what shows selected vs not — much easier to scan than a loose row of bare checkboxes
-  // next to cryptic role codes.
-  const chipClass = (active) =>
-    `inline-flex items-center gap-1.5 text-[10px] font-medium px-3 py-1.5 rounded-full border cursor-pointer transition select-none ${
-      active
-        ? "bg-emerald-600 border-emerald-600 text-white"
-        : "bg-white border-zinc-200 text-zinc-600 hover:border-emerald-300 hover:text-emerald-700"
-    }`;
-
   return (
     <div className="bg-white border border-zinc-200 p-4 md:p-8 rounded-sm space-y-10">
       <div className="border-b border-zinc-200 pb-4">
@@ -194,86 +297,19 @@ export default function AdminTrainingPanel() {
           className="w-full bg-transparent border-b border-zinc-200 py-3 text-[10px] tracking-[0.2em] outline-none focus:border-zinc-900 text-zinc-900 resize-none"
         />
 
-        <div className="bg-zinc-50 border border-zinc-200 rounded-sm p-4 space-y-4">
-          <p className="text-[9px] uppercase tracking-widest text-zinc-400">{s.targetTitle}</p>
-          <p className="text-[9px] text-zinc-400">{s.targetHint}</p>
-
-          <div className="space-y-2">
-            <span className="text-[8px] uppercase tracking-widest text-zinc-400 block">{s.bySection}</span>
-            <div className="flex flex-wrap gap-2">
-              {SECTIONS.map((sec) => (
-                <label key={sec} className={chipClass(targetSections.includes(sec))}>
-                  <input
-                    type="checkbox"
-                    checked={targetSections.includes(sec)}
-                    onChange={() => toggleIn(setTargetSections)(sec)}
-                    className="sr-only"
-                  />
-                  {t.adminPanel.members.sectionOptions[sec]}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {roles.length > 0 && (
-            <div className="space-y-2">
-              <span className="text-[8px] uppercase tracking-widest text-zinc-400 block">{s.byRole}</span>
-              <div className="flex flex-wrap gap-2">
-                {roles.map((role) => (
-                  <label key={role} className={chipClass(targetRoles.includes(role))}>
-                    <input
-                      type="checkbox"
-                      checked={targetRoles.includes(role)}
-                      onChange={() => toggleIn(setTargetRoles)(role)}
-                      className="sr-only"
-                    />
-                    {role}
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {members.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-4">
-                <span className="text-[8px] uppercase tracking-widest text-zinc-400 block">{s.byMember}</span>
-                {targetMemberIds.length > 0 && (
-                  <span className="text-[8px] uppercase tracking-widest text-zinc-400 shrink-0">
-                    {s.selectedCount.replace("{n}", targetMemberIds.length)}
-                  </span>
-                )}
-              </div>
-              <input
-                type="text"
-                placeholder={s.searchPh}
-                value={memberSearch}
-                onChange={(e) => setMemberSearch(e.target.value)}
-                className="w-full bg-white border border-zinc-200 py-2 px-3 text-[10px] tracking-[0.1em] outline-none focus:border-zinc-900 text-zinc-900 placeholder:text-zinc-400"
-              />
-              <p className="text-[8px] uppercase tracking-widest text-zinc-400">
-                {s.resultsCount.replace("{n}", pickableMembers.length)}
-              </p>
-              <div className="max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1">
-                {pickableMembers.length === 0 && (
-                  <p className="text-[9px] text-zinc-400 col-span-full py-2">{s.noResults}</p>
-                )}
-                {pickableMembers.map((m) => (
-                  <label key={m.id} className="flex items-center gap-2 text-[12px] text-zinc-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={targetMemberIds.includes(m.id)}
-                      onChange={() => toggleIn(setTargetMemberIds)(m.id)}
-                    />
-                    <span className="truncate">
-                      {m.name} <span className="text-zinc-400">— {m.role}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <TargetPicker
+          s={s}
+          t={t}
+          members={members}
+          targetSections={targetSections}
+          setTargetSections={setTargetSections}
+          targetRoles={targetRoles}
+          setTargetRoles={setTargetRoles}
+          targetMemberIds={targetMemberIds}
+          setTargetMemberIds={setTargetMemberIds}
+          memberSearch={memberSearch}
+          setMemberSearch={setMemberSearch}
+        />
 
         <button
           type="submit"

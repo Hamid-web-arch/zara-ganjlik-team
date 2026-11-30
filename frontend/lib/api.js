@@ -128,6 +128,10 @@ export const markTrainingOpened = (id) => request(`/api/trainings/${id}`, { meth
 export const markTrainingCompleted = (id, secondsSpent) =>
   request(`/api/trainings/${id}`, { method: "PATCH", body: { action: "complete", secondsSpent } });
 
+// ---------- admin → staff/crew email broadcast ----------
+export const sendAdminMessage = (subject, body, target) =>
+  request(`/api/messages`, { method: "POST", body: { subject, body, target } });
+
 // ---------- media upload ----------
 /**
  * Uploads a file directly to Cloudinary using a short-lived signature issued by
