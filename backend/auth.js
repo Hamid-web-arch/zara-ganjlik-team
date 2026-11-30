@@ -12,6 +12,7 @@ import {
   requireAdmin,
   REFRESH_TOKEN_TTL_DAYS,
 } from "./_auth.js";
+import { sendEmail } from "./_email.js";
 
 // Every auth action (login/refresh/logout/forgot-password/reset-password/me) lives in
 // this one file, dispatched by body.action, instead of six near-identical endpoint files.
@@ -234,17 +235,9 @@ export default async function handler(req, res) {
 }
 
 async function sendResetEmail(to, token) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.error("RESEND_API_KEY təyin olunmayıb, bərpa e-poçtu göndərilmədi.");
-    return;
-  }
   const baseUrl = process.env.PUBLIC_URL || "https://zara-react.vercel.app";
   const link = `${baseUrl}/reset-password?token=${token}`;
-  const { Resend } = await import("resend");
-  const resend = new Resend(apiKey);
-  await resend.emails.send({
-    from: process.env.EMAIL_FROM || "Zara GNC <onboarding@resend.dev>",
+  await sendEmail({
     to,
     subject: "Şifrə bərpası",
     html: `<p>Şifrənizi bərpa etmək üçün aşağıdakı linkə daxil olun (1 saat etibarlıdır):</p><p><a href="${link}">${link}</a></p>`,

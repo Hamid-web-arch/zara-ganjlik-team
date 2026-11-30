@@ -1,6 +1,7 @@
 import { sql } from "./_db.js";
 import { requireAuth, requireAdmin, requirePermission, hashPassword } from "./_auth.js";
 import { normalizeName } from "./_scheduleNames.js";
+import { sendEmail } from "./_email.js";
 
 // Every data resource (members, moments, comments, briefings, settings, schedule) is
 // routed through this one catch-all file instead of one file per resource/action —
@@ -199,6 +200,33 @@ async function membersHandler(req, res, [kind, id]) {
 }
 
 // ---------- moments ----------
+// Everyone who can act on a pending moment: the General Admin plus any admin specifically
+// granted the "moments" permission — same audience requirePermission(req, res, "moments")
+// already lets through, just resolved to email addresses instead of checking one actor.
+async function notifyAdminsNewMoment(authorName, caption) {
+  try {
+    const admins = await sql`
+      select email from members
+      where kind = 'owner' or (access_level = 'admin' and 'moments' = any(permissions))
+    `;
+    if (admins.length === 0) return;
+    const baseUrl = process.env.PUBLIC_URL || "https://zara-react.vercel.app";
+    await sendEmail({
+      to: admins.map((a) => a.email),
+      subject: "Yeni Moments paylaşımı təsdiq gözləyir",
+      html: `
+        <p><strong>${authorName || "Bir işçi"}</strong> yeni bir foto/video paylaşdı və təsdiqlənməni gözləyir.</p>
+        ${caption ? `<p>Mətn: ${caption}</p>` : ""}
+        <p><a href="${baseUrl}/admin">Admin paneldə bax</a></p>
+      `,
+    });
+  } catch (error) {
+    // A notification failure shouldn't fail the submission itself — the moment is
+    // already saved and will still show up in the admin panel's pending list.
+    console.error("Admin bildiriş e-poçtu göndərilmədi:", error);
+  }
+}
+
 async function momentsHandler(req, res, [id]) {
   if (req.method === "GET" && !id) {
     if (req.query.status === "approved") {
@@ -234,6 +262,7 @@ async function momentsHandler(req, res, [id]) {
       returning id, url, caption, status, liked_by as "likedBy",
                 author_name as "authorName", author_image as "authorImage", created_at as "createdAt"
     `;
+    await notifyAdminsNewMoment(author?.name, caption);
     return res.status(201).json(row);
   }
 
