@@ -1165,14 +1165,21 @@ export default function AdminSchedulePanel({ profile }) {
             {s.tabOverview}
           </button>
         </div>
-        {tab === "overview" && (
+        {(tab === "grid" || tab === "overview") && (
           <ExportMenu es={es} allMembers={allMembers} scheduleData={scheduleData} dayNames={t.staffSchedule.days} tableRef={overviewTableRef} />
         )}
       </div>
 
       {tab === "upload" && <UploadTab s={s} onSaved={refresh} scope={myScope} />}
       {tab === "grid" && (
-        <GridEditorTab s={s} scheduleData={scheduleData} loadingSchedule={loading} onSaved={refresh} scope={myScope} />
+        <GridEditorTab
+          s={s}
+          scheduleData={scheduleData}
+          loadingSchedule={loading}
+          onSaved={refresh}
+          scope={myScope}
+          tableRef={overviewTableRef}
+        />
       )}
       {tab === "manual" && (
         <ManualEditorTab s={s} scheduleData={scheduleData} loadingSchedule={loading} onSaved={refresh} scope={myScope} />
