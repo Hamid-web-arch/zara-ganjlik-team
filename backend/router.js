@@ -58,6 +58,8 @@ export default async function handler(req, res) {
         return await trainingsHandler(req, res, rest);
       case "messages":
         return await messagesHandler(req, res);
+      case "reports":
+        return await reportsHandler(req, res);
       default:
         return res.status(404).json({ error: "Not found" });
     }
@@ -681,4 +683,123 @@ async function trainingsHandler(req, res, [id]) {
   }
 
   return res.status(405).json({ error: "Method not allowed" });
+}
+
+// ---------- reports (admin "Hesabat" page: activity summary for a chosen period) ----------
+// One GET returns everything the page and its PDF/XLSX/DOCX/CSV exports need, so the
+// screen and the downloaded file are always built from the exact same numbers.
+//
+// Days are Baku-local calendar days: `from`/`to` are inclusive YYYY-MM-DD dates turned
+// into [from 00:00, to+1 00:00) in Asia/Baku, so "today" means the store's today, not UTC's.
+const REPORT_TZ = "Asia/Baku";
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_REPORT_DAYS = 1100; // ~3 years — keeps one request bounded
+
+async function reportsHandler(req, res) {
+  if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+  if (!requirePermission(req, res, "reports")) return;
+
+  const { from, to } = req.query;
+  if (!ISO_DATE.test(String(from || "")) || !ISO_DATE.test(String(to || ""))) {
+    return res.status(400).json({ error: "from və to tarixləri YYYY-MM-DD formatında olmalıdır." });
+  }
+  const fromMs = Date.parse(`${from}T00:00:00Z`);
+  const toMs = Date.parse(`${to}T00:00:00Z`);
+  // Round-tripping catches impossible dates like 2026-02-31 that Date.parse may roll over.
+  const isRealDate = (ms, text) => !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === text;
+  if (!isRealDate(fromMs, from) || !isRealDate(toMs, to)) return res.status(400).json({ error: "Yanlış tarix." });
+  if (fromMs > toMs) return res.status(400).json({ error: "Başlanğıc tarixi son tarixdən sonra ola bilməz." });
+  if ((toMs - fromMs) / 86400000 + 1 > MAX_REPORT_DAYS) {
+    return res.status(400).json({ error: "Seçilən aralıq çox böyükdür (maksimum 3 il)." });
+  }
+
+  // Both bounds are computed once in SQL and passed as parameters to every query below,
+  // so all numbers share exactly the same window.
+  const [{ start, end }] = await sql`
+    select (${from}::date)::timestamp at time zone ${REPORT_TZ} as start,
+           (${to}::date + 1)::timestamp at time zone ${REPORT_TZ} as "end"
+  `;
+
+  const [summaryRows, dailyMoments, dailyComments, dailyOpens, dailyCompletions, members, trainings, briefings] = await Promise.all([
+    sql`
+      select
+        (select count(*) from members where kind in ('staff', 'crew'))::int as "totalMembers",
+        (select count(*) from members where kind in ('staff', 'crew') and created_at >= ${start} and created_at < ${end})::int as "newMembers",
+        (select count(*) from approved_moments where created_at >= ${start} and created_at < ${end})::int as "momentsSubmitted",
+        (select count(*) from approved_moments where status = 'approved' and created_at >= ${start} and created_at < ${end})::int as "momentsApproved",
+        (select count(*) from approved_moments where status = 'pending' and created_at >= ${start} and created_at < ${end})::int as "momentsPending",
+        (select coalesce(sum(cardinality(liked_by)), 0) from approved_moments where created_at >= ${start} and created_at < ${end})::int as "momentLikes",
+        (select count(*) from comments where created_at >= ${start} and created_at < ${end})::int as "comments",
+        (select count(*) from briefings where created_at >= ${start} and created_at < ${end})::int as "briefings",
+        (select count(*) from trainings where created_at >= ${start} and created_at < ${end})::int as "trainingsCreated",
+        (select count(*) from training_progress where opened_at >= ${start} and opened_at < ${end})::int as "trainingOpens",
+        (select count(*) from training_progress where completed and updated_at >= ${start} and updated_at < ${end})::int as "trainingCompletions",
+        (select coalesce(sum(seconds_spent), 0) from training_progress where completed and updated_at >= ${start} and updated_at < ${end})::int as "secondsSpent",
+        (select count(distinct member_id) from training_progress where opened_at >= ${start} and opened_at < ${end})::int as "activeLearners"
+    `,
+    sql`select to_char((created_at at time zone ${REPORT_TZ})::date, 'YYYY-MM-DD') as day, count(*)::int as n
+        from approved_moments where created_at >= ${start} and created_at < ${end} group by 1`,
+    sql`select to_char((created_at at time zone ${REPORT_TZ})::date, 'YYYY-MM-DD') as day, count(*)::int as n
+        from comments where created_at >= ${start} and created_at < ${end} group by 1`,
+    sql`select to_char((opened_at at time zone ${REPORT_TZ})::date, 'YYYY-MM-DD') as day, count(*)::int as n
+        from training_progress where opened_at >= ${start} and opened_at < ${end} group by 1`,
+    sql`select to_char((updated_at at time zone ${REPORT_TZ})::date, 'YYYY-MM-DD') as day, count(*)::int as n
+        from training_progress where completed and updated_at >= ${start} and updated_at < ${end} group by 1`,
+    // Every staff/crew member, active or not — an admin looking at a report usually wants
+    // to see who did nothing in the period just as much as who did the most.
+    sql`
+      select m.name, m.role, m.section, m.kind,
+        (select count(*) from training_progress tp where tp.member_id = m.id and tp.opened_at >= ${start} and tp.opened_at < ${end})::int as opened,
+        (select count(*) from training_progress tp where tp.member_id = m.id and tp.completed and tp.updated_at >= ${start} and tp.updated_at < ${end})::int as completed,
+        (select coalesce(sum(tp.seconds_spent), 0) from training_progress tp where tp.member_id = m.id and tp.completed and tp.updated_at >= ${start} and tp.updated_at < ${end})::int as "secondsSpent",
+        (select count(*) from approved_moments am where am.author_id = m.id and am.created_at >= ${start} and am.created_at < ${end})::int as moments,
+        (select count(*) from comments c where c.author_id = m.id and c.created_at >= ${start} and c.created_at < ${end})::int as comments
+      from members m
+      where m.kind in ('staff', 'crew')
+      order by m.name
+    `,
+    // Trainings that were created in the period or had any activity in it.
+    sql`
+      select t.title, t.file_type as "fileType", t.created_at as "createdAt",
+        count(tp.member_id) filter (where tp.opened_at >= ${start} and tp.opened_at < ${end})::int as opened,
+        count(tp.member_id) filter (where tp.completed and tp.updated_at >= ${start} and tp.updated_at < ${end})::int as completed
+      from trainings t left join training_progress tp on tp.training_id = t.id
+      group by t.id
+      having (t.created_at >= ${start} and t.created_at < ${end})
+          or count(tp.member_id) filter (where (tp.opened_at >= ${start} and tp.opened_at < ${end})
+                                            or (tp.completed and tp.updated_at >= ${start} and tp.updated_at < ${end})) > 0
+      order by t.created_at desc
+    `,
+    sql`
+      select title, created_at as "createdAt",
+        (select count(*) from jsonb_object_keys(reactions))::int as reactions,
+        (select count(*) from comments c where c.video_id = b.id)::int as comments
+      from briefings b where created_at >= ${start} and created_at < ${end}
+      order by created_at desc
+    `,
+  ]);
+
+  const byDay = (rows) => Object.fromEntries(rows.map((r) => [r.day, r.n]));
+  const series = { moments: byDay(dailyMoments), comments: byDay(dailyComments), opens: byDay(dailyOpens), completions: byDay(dailyCompletions) };
+  const daily = [];
+  for (let ms = fromMs; ms <= toMs; ms += 86400000) {
+    const day = new Date(ms).toISOString().slice(0, 10);
+    daily.push({
+      day,
+      moments: series.moments[day] || 0,
+      comments: series.comments[day] || 0,
+      trainingOpens: series.opens[day] || 0,
+      trainingCompletions: series.completions[day] || 0,
+    });
+  }
+
+  return res.status(200).json({
+    period: { from, to },
+    generatedAt: new Date().toISOString(),
+    summary: summaryRows[0],
+    daily,
+    members,
+    trainings,
+    briefings,
+  });
 }
