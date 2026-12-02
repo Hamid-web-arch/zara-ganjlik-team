@@ -2,7 +2,7 @@ import { notify, confirmAsync } from "../lib/notify";
 import { useEffect, useRef, useState } from "react";
 import { getSchedule, putSchedule, listMembers } from "../lib/api";
 import { normalizeName, parseScheduleWorkbook } from "../lib/scheduleParser";
-import { exportScheduleXlsx, exportSchedulePdf, exportScheduleDocx, exportScheduleJpeg } from "../lib/scheduleExport";
+import { exportScheduleXlsx, exportSchedulePdf, exportScheduleDocx, exportScheduleJpeg } from "../lib/exporters";
 import { useLanguage } from "../lib/i18n/languageContext";
 
 const DAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
