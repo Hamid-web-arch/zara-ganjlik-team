@@ -205,3 +205,120 @@ input:-webkit-autofill {
 .admin-light.dark .hover\:border-zinc-300:hover { border-color: #52525b; }
 .admin-light.dark .hover\:border-zinc-400:hover { border-color: #71717a; }
 .admin-light.dark .hover\:border-zinc-900:hover { border-color: #e4e4e7; }
+
+/* ---------- Motion (reveal-on-scroll, page transitions, hover lift, skeletons) ----------
+   Driven by the small hooks in frontend/hooks/useMotion.js + <Reveal>/<CountUp> in
+   frontend/components/ui.jsx. All of it is switched off under prefers-reduced-motion. */
+.reveal {
+  opacity: 0;
+  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+.reveal-up { transform: translateY(32px); }
+.reveal-left { transform: translateX(-32px); }
+.reveal-right { transform: translateX(32px); }
+.reveal-zoom { transform: scale(0.96); }
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.page-enter {
+  animation: page-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hover-lift {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+}
+.hover-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.25);
+}
+
+/* Subtle light sweep across a button on hover. */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.7s ease;
+  pointer-events: none;
+}
+.btn-shine:hover::after {
+  transform: translateX(120%);
+}
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.skeleton {
+  background: #f4f4f5;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+.admin-light.dark .skeleton { background: #27272a; }
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.toast-enter { animation: toast-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes bar-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.bar-grow {
+  transform-origin: bottom;
+  animation: bar-grow 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Soft tinted icon backgrounds stay readable in the admin dark mode. */
+.admin-light.dark .bg-violet-50 { background-color: rgb(139 92 246 / 0.15); }
+.admin-light.dark .bg-rose-50 { background-color: rgb(244 63 94 / 0.15); }
+.admin-light.dark .bg-sky-50 { background-color: rgb(14 165 233 / 0.15); }
+.admin-light.dark .bg-fuchsia-50 { background-color: rgb(217 70 239 / 0.15); }
+.admin-light.dark .bg-amber-50 { background-color: rgb(245 158 11 / 0.15); }
+.admin-light.dark .bg-emerald-50 { background-color: rgb(16 185 129 / 0.15); }
+.admin-light.dark .bg-cyan-50 { background-color: rgb(6 182 212 / 0.15); }
+.admin-light.dark .bg-teal-50 { background-color: rgb(20 184 166 / 0.15); }
+.admin-light.dark .bg-indigo-50 { background-color: rgb(99 102 241 / 0.15); }
+.admin-light.dark .bg-orange-50 { background-color: rgb(249 115 22 / 0.15); }
+.admin-light.dark .bg-zinc-100 { background-color: #27272a; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal,
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .page-enter,
+  .toast-enter,
+  .bar-grow,
+  .skeleton,
+  .bg-animate,
+  .animate-entrance,
+  .animate-infinite-zoom,
+  .animate-bounce,
+  .animate-pulse {
+    animation: none !important;
+  }
+  .animate-entrance { opacity: 1; }
+  .hover-lift,
+  .hover-lift:hover,
+  .btn-shine::after {
+    transition: none;
+    transform: none;
+  }
+}
