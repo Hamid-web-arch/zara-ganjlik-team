@@ -9,11 +9,19 @@ import { useCountUp, useInView, useScrollProgress } from "../hooks/useMotion";
 /** Fades/slides its children in the first time they scroll into view. */
 export function Reveal({ as: Tag = "div", delay = 0, variant = "up", className = "", children, ...rest }) {
   const [ref, inView] = useInView();
+  // The stagger delay is only wanted for the entrance; once it has played, drop it so the
+  // element's own hover transitions (background, colour...) aren't delayed too.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!inView || !delay) return;
+    const timer = setTimeout(() => setSettled(true), delay + 1000);
+    return () => clearTimeout(timer);
+  }, [inView, delay]);
   return (
     <Tag
       ref={ref}
       className={`reveal reveal-${variant} ${inView ? "is-visible" : ""} ${className}`}
-      style={delay ? { transitionDelay: `${delay}ms` } : undefined}
+      style={delay && !settled ? { transitionDelay: `${delay}ms` } : undefined}
       {...rest}
     >
       {children}
@@ -35,9 +43,13 @@ export function CountUp({ value, decimals = 0, prefix = "", suffix = "", classNa
   );
 }
 
-/** Wraps routed pages so each navigation fades the new page in. */
+/** Wraps routed pages so each navigation fades the new page in (and starts at the top,
+ * unless the URL points at an in-page #anchor). */
 export function PageTransition({ children }) {
   const location = useLocation();
+  useEffect(() => {
+    if (!location.hash) window.scrollTo(0, 0);
+  }, [location.pathname, location.hash]);
   return (
     <div key={location.pathname} className="page-enter">
       {children}

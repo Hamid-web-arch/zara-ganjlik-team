@@ -31,8 +31,27 @@ export default function TeamSwiper({ collectionName, section, swiperClass, prevC
 
   const filtered = section ? members.filter((m) => m.section === section) : members;
 
-  if (loaded && filtered.length === 0) {
-    return <p className="text-[9px] uppercase tracking-widest text-white/20">{t.staff.empty}</p>;
+  if (!loaded) {
+    // Placeholder avatars while the list loads, so the row doesn't pop in from nothing.
+    return (
+      <div className="flex gap-6 overflow-hidden" aria-busy="true">
+        {Array.from({ length: 5 }, (_, i) => (
+          <div key={i} className="flex flex-col items-center gap-3 shrink-0">
+            <div className="w-24 h-24 sm:w-32 sm:h-32 md:w-40 md:h-40 rounded-full bg-white/5 animate-pulse" />
+            <div className="h-2 w-20 bg-white/5 rounded animate-pulse" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (filtered.length === 0) {
+    return (
+      <p className="flex items-center gap-2 text-[9px] uppercase tracking-widest text-white/30">
+        <i className="fa-solid fa-user-clock" />
+        {t.staff.empty}
+      </p>
+    );
   }
 
   return (
@@ -50,7 +69,7 @@ export default function TeamSwiper({ collectionName, section, swiperClass, prevC
         className={`${swiperClass} w-full`}
       >
         {filtered.map((member, index) => (
-          <SwiperSlide key={index} className="group cursor-pointer !flex !flex-col !items-center !justify-center !text-center !h-auto">
+          <SwiperSlide key={member.id || index} className="group cursor-pointer !flex !flex-col !items-center !justify-center !text-center !h-auto">
             <div className="rounded-full overflow-hidden bg-white/5 mb-4 border border-white/5 relative select-none w-24 h-24 min-w-24 min-h-24 sm:w-32 sm:h-32 sm:min-w-32 sm:min-h-32 md:w-40 md:h-40 md:min-w-40 md:min-h-40 flex items-center justify-center">
               <img
                 src={member.image || DEFAULT_AVATAR}
