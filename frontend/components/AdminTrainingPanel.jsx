@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { listMembers, listTrainings, getTraining, createTraining, deleteTraining, uploadToCloudinary } from "../lib/api";
 import { validateVideoFile } from "../lib/fileValidation";
 import { useLanguage } from "../lib/i18n/languageContext";
+import { EmptyState, LoadingState, Spinner } from "./ui";
 
 const SECTIONS = ["woman", "men", "kids"];
 
@@ -321,10 +322,8 @@ export default function AdminTrainingPanel() {
       </form>
 
       <div className="space-y-3">
-        {loading && <p className="text-center text-zinc-400 text-[9px] uppercase tracking-widest py-6">{t.common.loading}</p>}
-        {!loading && trainings.length === 0 && (
-          <p className="text-center text-zinc-300 text-[9px] uppercase tracking-widest py-6">{s.empty}</p>
-        )}
+        {loading && <LoadingState label={t.common.loading} />}
+        {!loading && trainings.length === 0 && <EmptyState icon="fa-graduation-cap" title={s.empty} />}
         {!loading &&
           trainings.map((tr) => (
             <div key={tr.id} className="border border-zinc-200 rounded-sm">
@@ -351,7 +350,12 @@ export default function AdminTrainingPanel() {
 
               {expandedId === tr.id && (
                 <div className="border-t border-zinc-100 p-4 bg-zinc-50">
-                  {detailLoading && <p className="text-[9px] text-zinc-400 uppercase tracking-widest">{t.common.loading}</p>}
+                  {detailLoading && (
+                    <p className="text-[9px] text-zinc-400 uppercase tracking-widest flex items-center gap-2">
+                      <Spinner />
+                      {t.common.loading}
+                    </p>
+                  )}
                   {!detailLoading && detail && (
                     <div className="space-y-2">
                       <p className="text-[9px] text-zinc-400 uppercase tracking-widest mb-3">

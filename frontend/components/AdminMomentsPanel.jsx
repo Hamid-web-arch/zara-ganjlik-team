@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { listAllMoments, approveMoment, deleteMoment, isImageUrl } from "../lib/api";
 import AdminCommentsList from "./AdminCommentsList";
 import { useLanguage } from "../lib/i18n/languageContext";
+import { EmptyState, ErrorState, LoadingState } from "./ui";
 
 export default function AdminMomentsPanel() {
   const { t } = useLanguage();
@@ -115,18 +116,20 @@ export default function AdminMomentsPanel() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {loading && (
-          <div className="col-span-full py-12 text-center text-zinc-400 text-[9px] tracking-widest uppercase font-light animate-pulse">
-            {s.connecting}
+          <div className="col-span-full">
+            <LoadingState label={s.connecting} />
           </div>
         )}
 
         {!loading && list === null && (
-          <div className="col-span-full py-12 text-center text-red-600 text-[9px]">{s.error}</div>
+          <div className="col-span-full">
+            <ErrorState title={s.error} />
+          </div>
         )}
 
         {!loading && list !== null && list.length === 0 && (
-          <div className="col-span-full py-12 text-center text-zinc-300 text-[9px] tracking-widest uppercase font-light">
-            {s.empty}
+          <div className="col-span-full">
+            <EmptyState icon="fa-film" title={s.empty} />
           </div>
         )}
 

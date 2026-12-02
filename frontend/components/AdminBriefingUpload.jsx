@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { listBriefings, createBriefing, deleteBriefing, uploadToCloudinary } from "../lib/api";
 import { validateVideoFile } from "../lib/fileValidation";
 import { useLanguage } from "../lib/i18n/languageContext";
+import { EmptyState, LoadingState } from "./ui";
 
 export default function AdminBriefingUpload() {
   const { t } = useLanguage();
@@ -118,14 +119,14 @@ export default function AdminBriefingUpload() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[420px] overflow-y-auto">
         {loading && (
-          <p className="col-span-full text-center text-zinc-400 text-[9px] uppercase tracking-widest py-6">
-            {t.common.loading}
-          </p>
+          <div className="col-span-full">
+            <LoadingState label={t.common.loading} />
+          </div>
         )}
         {!loading && briefings.length === 0 && (
-          <p className="col-span-full text-center text-zinc-300 text-[9px] uppercase tracking-widest py-6">
-            {s.empty}
-          </p>
+          <div className="col-span-full">
+            <EmptyState icon="fa-bullhorn" title={s.empty} />
+          </div>
         )}
         {!loading &&
           briefings.map((b) => (
