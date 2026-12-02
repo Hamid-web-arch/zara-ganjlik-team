@@ -132,6 +132,10 @@ export const markTrainingCompleted = (id, secondsSpent) =>
 export const sendAdminMessage = (subject, body, target) =>
   request(`/api/messages`, { method: "POST", body: { subject, body, target } });
 
+// ---------- admin "Hesabat" report (inclusive YYYY-MM-DD dates, Baku time) ----------
+export const getReport = (from, to) =>
+  request(`/api/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+
 // ---------- media upload ----------
 /**
  * Uploads a file directly to Cloudinary using a short-lived signature issued by

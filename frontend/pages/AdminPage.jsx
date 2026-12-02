@@ -12,6 +12,7 @@ import EnergyVideoUpload from "../components/EnergyVideoUpload";
 import AdminBriefingUpload from "../components/AdminBriefingUpload";
 import AdminTrainingPanel from "../components/AdminTrainingPanel";
 import AdminMessagePanel from "../components/AdminMessagePanel";
+import AdminReportsPanel from "../components/AdminReportsPanel";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { useLanguage } from "../lib/i18n/languageContext";
 
@@ -136,6 +137,7 @@ const SECTION_COLORS = {
   briefings: { text: "text-amber-600", active: "bg-amber-600", hoverBg: "hover:bg-amber-50", hoverText: "hover:text-amber-700" },
   trainings: { text: "text-emerald-600", active: "bg-emerald-600", hoverBg: "hover:bg-emerald-50", hoverText: "hover:text-emerald-700" },
   messages: { text: "text-cyan-600", active: "bg-cyan-600", hoverBg: "hover:bg-cyan-50", hoverText: "hover:text-cyan-700" },
+  reports: { text: "text-orange-600", active: "bg-orange-600", hoverBg: "hover:bg-orange-50", hoverText: "hover:text-orange-700" },
   crew: { text: "text-teal-600", active: "bg-teal-600", hoverBg: "hover:bg-teal-50", hoverText: "hover:text-teal-700" },
   staff: { text: "text-indigo-600", active: "bg-indigo-600", hoverBg: "hover:bg-indigo-50", hoverText: "hover:text-indigo-700" },
   owner: { text: "text-red-600", active: "bg-red-600", hoverBg: "hover:bg-red-50", hoverText: "hover:text-red-700" },
@@ -192,27 +194,31 @@ export default function AdminPage() {
   const isGeneralAdmin = profile?.kind === "owner";
   const permissions = profile?.permissions || [];
   const ALL_SECTIONS = [
-    { id: "hero", icon: "fa-image", label: s.hero.title, render: () => <HeroSettingsSection /> },
-    { id: "energy", icon: "fa-video", label: s.energy.title, render: () => <EnergyVideoUpload /> },
-    { id: "schedule", icon: "fa-calendar-days", label: s.schedule.title, render: () => <AdminSchedulePanel profile={profile} /> },
-    { id: "moments", icon: "fa-film", label: s.moments.title, render: () => <AdminMomentsPanel /> },
-    { id: "briefings", icon: "fa-bullhorn", label: s.briefings.title, render: () => <AdminBriefingUpload /> },
-    { id: "trainings", icon: "fa-graduation-cap", label: s.trainings.title, render: () => <AdminTrainingPanel /> },
-    { id: "messages", icon: "fa-envelope", label: s.messages.title, render: () => <AdminMessagePanel /> },
+    { id: "hero", group: "content", icon: "fa-image", label: s.hero.title, render: () => <HeroSettingsSection /> },
+    { id: "energy", group: "content", icon: "fa-video", label: s.energy.title, render: () => <EnergyVideoUpload /> },
+    { id: "moments", group: "content", icon: "fa-film", label: s.moments.title, render: () => <AdminMomentsPanel /> },
+    { id: "briefings", group: "content", icon: "fa-bullhorn", label: s.briefings.title, render: () => <AdminBriefingUpload /> },
+    { id: "schedule", group: "team", icon: "fa-calendar-days", label: s.schedule.title, render: () => <AdminSchedulePanel profile={profile} /> },
+    { id: "trainings", group: "team", icon: "fa-graduation-cap", label: s.trainings.title, render: () => <AdminTrainingPanel /> },
+    { id: "messages", group: "communication", icon: "fa-envelope", label: s.messages.title, render: () => <AdminMessagePanel /> },
+    { id: "reports", group: "analytics", icon: "fa-chart-line", label: s.reports.title, render: () => <AdminReportsPanel /> },
     {
       id: "crew",
+      group: "team",
       icon: "fa-users",
       label: s.members.manageCrew,
       render: () => <MemberSection collectionName="crew" heading={s.members.manageCrew} entityName="Crew" />,
     },
     {
       id: "staff",
+      group: "team",
       icon: "fa-user-tie",
       label: s.members.manageStaff,
       render: () => <MemberSection collectionName="staff" heading={s.members.manageStaff} entityName="Staff" />,
     },
     {
       id: "owner",
+      group: "team",
       icon: "fa-user-shield",
       label: s.members.manageOwner,
       generalAdminOnly: true,
@@ -225,6 +231,39 @@ export default function AdminPage() {
     item.generalAdminOnly ? isGeneralAdmin : isGeneralAdmin || permissions.includes(item.id)
   );
   const active = SECTIONS.find((item) => item.id === section) || SECTIONS[0];
+  // Sidebar groups (Content / Team / Communication / Analytics) in a fixed order; a group
+  // with no permitted sections simply doesn't render.
+  const GROUPS = ["content", "team", "communication", "analytics"]
+    .map((id) => ({ id, label: s.navGroups[id], items: SECTIONS.filter((item) => item.group === id) }))
+    .filter((g) => g.items.length > 0);
+
+  const renderNavItem = (item, onPick) => {
+    const c = SECTION_COLORS[item.id];
+    const isActive = item.id === active?.id;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => onPick(item.id)}
+        aria-current={isActive ? "page" : undefined}
+        className={`group flex items-center gap-3 w-full text-left whitespace-nowrap px-6 py-3.5 text-[10px] uppercase tracking-[0.2em] transition shrink-0 ${
+          isActive ? `${c.active} text-white` : `text-zinc-500 ${c.hoverBg} ${c.hoverText}`
+        }`}
+      >
+        <i className={`fa-solid ${item.icon} w-4 text-center transition-transform group-hover:scale-110 ${isActive ? "" : c.text}`} />
+        <span className="truncate">{item.label}</span>
+        {isActive && <i className="fa-solid fa-chevron-right ml-auto text-[8px] opacity-70" />}
+      </button>
+    );
+  };
+
+  const renderNav = (onPick) =>
+    GROUPS.map((g) => (
+      <div key={g.id} className="py-2 border-b border-zinc-100">
+        <p className="px-6 pt-2 pb-1 text-[8px] font-bold uppercase tracking-[0.35em] text-zinc-400">{g.label}</p>
+        {g.items.map((item) => renderNavItem(item, onPick))}
+      </div>
+    ));
 
   return (
     <div className={`admin-light min-h-screen bg-white text-zinc-900 flex flex-col md:flex-row ${dark ? "dark" : ""}`}>
@@ -235,6 +274,12 @@ export default function AdminPage() {
               GNC. <span className="text-zinc-400">Admin</span>
             </h1>
             <p className="text-[9px] uppercase tracking-[0.3em] text-zinc-400 mt-1">{s.console}</p>
+            {profile?.name && (
+              <p className="text-[10px] tracking-wide text-zinc-500 mt-2 flex items-center gap-1.5 truncate">
+                <i className={`fa-solid ${isGeneralAdmin ? "fa-user-shield" : "fa-user"} text-zinc-400`} />
+                {profile.name}
+              </p>
+            )}
             <div className="mt-3 flex items-center gap-4">
               <LanguageSwitcher light />
               <button
@@ -263,37 +308,23 @@ export default function AdminPage() {
 
         {mobileMenuOpen && (
           <div className="md:hidden border-b border-zinc-200 bg-white max-h-[70vh] overflow-y-auto">
-            {SECTIONS.map((item) => {
-              const c = SECTION_COLORS[item.id];
-              const isActive = item.id === active?.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setSection(item.id);
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`flex items-center gap-3 w-full text-left px-6 py-4 text-[10px] uppercase tracking-[0.2em] border-b border-zinc-100 transition ${
-                    isActive ? `${c.active} text-white` : `text-zinc-500 ${c.hoverBg} ${c.hoverText}`
-                  }`}
-                >
-                  <i className={`fa-solid ${item.icon} w-4 text-center ${isActive ? "" : c.text}`} />
-                  {item.label}
-                </button>
-              );
+            {renderNav((id) => {
+              setSection(id);
+              setMobileMenuOpen(false);
             })}
             <div className="flex gap-2 p-4">
               <Link
                 to="/"
                 className="flex-1 text-center text-[9px] uppercase tracking-widest border border-zinc-200 px-4 py-3 hover:bg-zinc-900 hover:text-white transition"
               >
+                <i className="fa-solid fa-house mr-2" />
                 {s.back}
               </Link>
               <button
                 onClick={handleLogout}
                 className="flex-1 text-[9px] uppercase tracking-widest border border-zinc-200 px-4 py-3 hover:bg-zinc-900 hover:text-white transition"
               >
+                <i className="fa-solid fa-right-from-bracket mr-2" />
                 {s.logout}
               </button>
             </div>
@@ -301,23 +332,7 @@ export default function AdminPage() {
         )}
 
         <nav className="hidden md:flex md:flex-col md:overflow-y-auto md:flex-1">
-          {SECTIONS.map((item) => {
-            const c = SECTION_COLORS[item.id];
-            const isActive = item.id === active?.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSection(item.id)}
-                className={`flex items-center gap-3 text-left whitespace-nowrap px-6 py-4 text-[10px] uppercase tracking-[0.2em] border-b border-zinc-100 transition shrink-0 ${
-                  isActive ? `${c.active} text-white` : `text-zinc-500 ${c.hoverBg} ${c.hoverText}`
-                }`}
-              >
-                <i className={`fa-solid ${item.icon} w-4 text-center ${isActive ? "" : c.text}`} />
-                {item.label}
-              </button>
-            );
-          })}
+          {renderNav(setSection)}
         </nav>
 
         <div className="hidden md:flex p-4 gap-2 border-t border-zinc-200">
@@ -325,12 +340,14 @@ export default function AdminPage() {
             to="/"
             className="flex-1 text-center text-[9px] uppercase tracking-widest border border-zinc-200 px-4 py-3 hover:bg-zinc-900 hover:text-white transition"
           >
+            <i className="fa-solid fa-house mr-2" />
             {s.back}
           </Link>
           <button
             onClick={handleLogout}
             className="flex-1 text-[9px] uppercase tracking-widest border border-zinc-200 px-4 py-3 hover:bg-zinc-900 hover:text-white transition"
           >
+            <i className="fa-solid fa-right-from-bracket mr-2" />
             {s.logout}
           </button>
         </div>
@@ -338,8 +355,30 @@ export default function AdminPage() {
 
       <main className="flex-1 min-w-0 flex flex-col">
         {active && <div className={`h-1 ${SECTION_COLORS[active.id].active}`} />}
-        <div className="p-6 md:p-10">
-          {active ? active.render() : <p className="text-[10px] uppercase tracking-widest text-zinc-400">{s.noAccess}</p>}
+        {active && (
+          // Breadcrumb-style header so it's always clear where you are, especially on
+          // mobile where the sidebar is collapsed behind the menu button.
+          <div className="px-6 md:px-10 pt-6 flex items-center gap-2 text-[9px] uppercase tracking-[0.25em] text-zinc-400">
+            <i className="fa-solid fa-gauge-high" />
+            <span>Admin</span>
+            <i className="fa-solid fa-chevron-right text-[7px]" />
+            <span>{s.navGroups[active.group]}</span>
+            <i className="fa-solid fa-chevron-right text-[7px]" />
+            <span className={`font-bold ${SECTION_COLORS[active.id].text}`}>
+              <i className={`fa-solid ${active.icon} mr-1.5`} />
+              {active.label}
+            </span>
+          </div>
+        )}
+        <div key={active?.id} className="page-enter p-6 md:p-10">
+          {active ? (
+            active.render()
+          ) : (
+            <div className="flex flex-col items-center gap-3 py-16 text-center">
+              <i className="fa-solid fa-lock text-2xl text-zinc-300" />
+              <p className="text-[10px] uppercase tracking-widest text-zinc-400">{s.noAccess}</p>
+            </div>
+          )}
         </div>
       </main>
     </div>

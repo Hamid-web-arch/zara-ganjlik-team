@@ -762,7 +762,11 @@ async function reportsHandler(req, res) {
     sql`
       select t.title, t.file_type as "fileType", t.created_at as "createdAt",
         count(tp.member_id) filter (where tp.opened_at >= ${start} and tp.opened_at < ${end})::int as opened,
-        count(tp.member_id) filter (where tp.completed and tp.updated_at >= ${start} and tp.updated_at < ${end})::int as completed
+        count(tp.member_id) filter (where tp.completed and tp.updated_at >= ${start} and tp.updated_at < ${end})::int as completed,
+        -- All-time totals, so the completion rate is always completed-of-opened by the same
+        -- people (period-only counts can exceed 100% when someone opened it earlier).
+        count(tp.member_id)::int as "totalOpened",
+        count(tp.member_id) filter (where tp.completed)::int as "totalCompleted"
       from trainings t left join training_progress tp on tp.training_id = t.id
       group by t.id
       having (t.created_at >= ${start} and t.created_at < ${end})

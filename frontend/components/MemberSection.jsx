@@ -26,7 +26,7 @@ const SECTIONS = ["woman", "men", "kids"];
 // Every grantable admin-panel section — kept in one place so the General Admin's
 // permission checklist and the sidebar filter (AdminPage.jsx) never drift apart.
 // "owner" is deliberately absent: it's never a grantable permission.
-const PERMISSION_SECTIONS = ["hero", "energy", "schedule", "moments", "briefings", "trainings", "messages", "crew", "staff"];
+const PERMISSION_SECTIONS = ["hero", "energy", "schedule", "moments", "briefings", "trainings", "messages", "reports", "crew", "staff"];
 
 export default function MemberSection({ collectionName, heading, entityName }) {
   const { t } = useLanguage();
