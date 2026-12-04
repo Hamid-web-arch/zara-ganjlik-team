@@ -65,3 +65,15 @@ npx vercel dev
 ## Qalan iş
 
 - Sayt responsivliyinin yenidən nəzərdən keçirilməsi — davam edir.
+
+## Deploy (2026-12-04)
+
+Vercel layihəsi (`zara-ganjlik-6615`) artıq GitHub reposuna (`Hamid-web-arch/zara-ganjlik-team`)
+qoşulub: `master`-ə hər push avtomatik canlı sayta deploy olunur, hər PR üçün isə ayrıca
+Preview linki yaranır. `npx vercel --prod` əl ilə işlətmək artıq lazım deyil.
+
+## Hesabat (admin panel)
+
+Admin panelində **Analitika → Hesabat**: günlük / aylıq / seçilmiş tarix üzrə komanda
+fəaliyyəti, PDF / Excel / Word / CSV yükləmə. Backend: `GET /api/reports` (`backend/router.js`),
+`reports` icazəsi ilə qorunur. PDF şrifti: `public/fonts/` (DejaVu Sans, Azərbaycan hərfləri üçün).
