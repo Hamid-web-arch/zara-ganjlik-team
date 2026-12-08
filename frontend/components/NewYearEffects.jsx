@@ -5,6 +5,9 @@ import { useLanguage } from "../lib/i18n/languageContext";
 const BULB_COLORS = ["#ff4d4d", "#4dff88", "#ffd24d", "#4dc3ff", "#ff4dd2"];
 const SPARKLE_GLYPHS = ["✨", "⭐", "❄"];
 const SNOW_GLYPHS = ["❄", "❅", "❆"];
+// Set once a real hat image is saved into public/ (e.g. "/images/santa-hat.png") — until
+// then SantaHat renders nothing rather than another hand-drawn placeholder.
+const HAT_SRC = "";
 
 function Snowfall() {
   const flakes = useMemo(
@@ -146,38 +149,38 @@ function SparkleBurst() {
   );
 }
 
-function SantaHat() {
+// No real asset yet (a hand-drawn SVG attempt looked bad against real photography) — renders
+// nothing until a proper image is supplied, rather than shipping another crude placeholder.
+function SantaHat({ src }) {
+  if (!src) return null;
   return (
-    <svg
-      viewBox="0 0 100 100"
-      className="absolute -top-[42%] -left-[8%] w-[26%] min-w-[28px] max-w-[64px] -rotate-[18deg] pointer-events-none select-none"
-      style={{ filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.35))" }}
-      aria-hidden="true"
-    >
-      <path d="M10,92 Q2,58 28,42 Q50,22 82,18 Q98,16 92,3 Q103,9 97,24 Q88,46 62,56 Q38,65 22,86 Q16,94 10,92 Z" fill="#d42f2f" />
-      <circle cx="93" cy="10" r="11" fill="#ffffff" />
-      <path d="M6,90 Q30,72 58,80 Q32,98 6,90 Z" fill="#ffffff" />
-    </svg>
+    <img
+      src={src}
+      alt=""
+      className="absolute -top-[48%] -left-[10%] w-[28%] min-w-[30px] max-w-[70px] -rotate-[15deg] pointer-events-none select-none"
+      style={{ filter: "drop-shadow(0 3px 4px rgba(0,0,0,0.4))" }}
+    />
   );
 }
 
-// A jagged white silhouette sitting on the top edge of the text, like a snow drift — fades
-// out (via `dispersed`) instead of just vanishing, so the "scatter" reads as cause/effect.
+// A soft, rounded snow-drift silhouette sitting on the text's top edge. Plain white blended
+// straight into the (also white) hero title, so this is tinted a touch icy-blue and carries
+// its own drop-shadow to read as a separate object resting on top of the letters, not as
+// part of the type. Fades out (via `dispersed`) instead of just vanishing on scatter.
 function SnowCap({ dispersed }) {
   return (
     <svg
-      viewBox="0 0 200 30"
+      viewBox="0 0 200 26"
       preserveAspectRatio="none"
       className={`absolute left-0 w-full transition-opacity duration-500 pointer-events-none select-none ${
         dispersed ? "opacity-0" : "opacity-100"
       }`}
-      style={{ top: "-6%", height: "24%" }}
+      style={{ top: "-10%", height: "26%", filter: "drop-shadow(0 2px 2px rgba(20,60,110,0.35))" }}
       aria-hidden="true"
     >
       <path
-        d="M0,30 L0,15 Q8,5 18,14 Q28,3 38,13 Q50,2 61,12 Q73,2 84,11 Q96,1 107,10 Q119,2 131,11 Q143,3 154,12 Q167,4 179,13 Q190,6 200,15 L200,30 Z"
-        fill="#ffffff"
-        opacity="0.95"
+        d="M0,26 L0,16 C4,8 10,8 14,14 C18,6 26,6 30,13 C34,5 44,5 48,12 C53,4 64,4 68,11 C73,4 84,4 88,11 C93,4 104,4 108,11 C113,4 124,4 128,11 C133,4 144,4 148,11 C153,4 163,4 167,11 C172,5 181,5 185,12 C189,6 196,7 200,15 L200,26 Z"
+        fill="#f3faff"
       />
     </svg>
   );
@@ -245,10 +248,50 @@ export function SnowCapTitle({ children }) {
   return (
     <span className="relative inline-block" onMouseEnter={scatter} onTouchStart={scatter}>
       {children}
-      <SantaHat />
+      <SantaHat src={HAT_SRC} />
       <SnowCap dispersed={dispersed} />
       {dispersed && <SnowBurst key={burstKey} />}
     </span>
+  );
+}
+
+// Snow piled along the bottom edge of the Hero section, like a drift on the ground. Leans
+// side to side as the cursor moves (a continuous sway, not a one-shot scatter like the
+// title's snow cap) — tracked on `window` and fully pointer-events-none, so it can never
+// block clicks on the scroll indicator or anything else underneath it.
+export function HeroSnowDrift() {
+  const [settings, setSettings] = useState(null);
+  const [tilt, setTilt] = useState(0);
+
+  useEffect(() => {
+    getSettings("newYear")
+      .then(setSettings)
+      .catch((error) => console.error("Yeni il ayarları yüklənərkən xəta:", error));
+  }, []);
+
+  useEffect(() => {
+    if (!settings?.enabled || !settings?.snow) return;
+    const handleMove = (e) => setTilt((e.clientX / window.innerWidth - 0.5) * 14);
+    window.addEventListener("mousemove", handleMove);
+    return () => window.removeEventListener("mousemove", handleMove);
+  }, [settings]);
+
+  if (!settings?.enabled || !settings?.snow) return null;
+
+  return (
+    <div className="absolute bottom-0 left-0 w-full h-14 md:h-20 pointer-events-none overflow-visible" aria-hidden="true">
+      <svg
+        viewBox="0 0 400 60"
+        preserveAspectRatio="none"
+        className="absolute bottom-0 left-0 w-full h-full transition-transform duration-300 ease-out"
+        style={{ transform: `rotate(${tilt}deg)`, transformOrigin: "bottom center", filter: "drop-shadow(0 -2px 6px rgba(20,60,110,0.3))" }}
+      >
+        <path
+          d="M0,60 L0,30 C20,10 40,22 60,14 C80,6 100,20 120,12 C140,4 160,18 180,10 C200,3 220,16 240,9 C260,2 280,15 300,8 C320,2 340,14 360,7 C375,3 390,12 400,20 L400,60 Z"
+          fill="#f3faff"
+        />
+      </svg>
+    </div>
   );
 }
 
