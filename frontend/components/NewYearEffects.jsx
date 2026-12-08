@@ -299,21 +299,36 @@ function SantaHat({ src }) {
   );
 }
 
-// A row of small snow clumps resting on the title's top edge. Tinted a touch icy-blue with
-// its own drop-shadow (plain white would blend straight into the also-white title) and
-// sized in `em` so it scales with the heading's own font-size at every breakpoint instead
-// of a fixed pixel size. Fades out (via `dispersed`) instead of just vanishing on scatter.
-function SnowCap({ dispersed }) {
-  return (
-    <span
-      className={`absolute inset-0 transition-opacity duration-500 pointer-events-none select-none ${
-        dispersed ? "opacity-0" : "opacity-100"
-      }`}
-      aria-hidden="true"
-    >
-      <SnowClumps count={18} base={0.22} jitter={0.1} unit="em" edge="top" overlap={0.5} />
-    </span>
-  );
+// Stacks many 1-layer-at-a-time `text-shadow`s directly on the text itself, each offset a
+// little further up — since a text-shadow is an exact copy of the glyph silhouette, this
+// traces each letter's own top contour precisely (the gaps between letters, serif notches,
+// everything) instead of a separate shape guessing at the text's width/height. Sized in
+// `em` so a handful of layers always reads as a thin cap, never a disproportionate blob.
+function buildSnowTextShadow(levels, emStep) {
+  const shadows = [];
+  for (let i = 1; i <= levels; i++) shadows.push(`0 -${(i * emStep).toFixed(3)}em 0 #f6fbff`);
+  return shadows.join(", ");
+}
+
+// Grows from 0 to `max` one layer at a time while `active`, resetting to 0 the instant it
+// isn't — the "snow settling onto the letters over time" look, replayed every time it
+// resets after a hover/touch scatter.
+function useGrowingLevel(active, max, stepMs) {
+  const [level, setLevel] = useState(0);
+  useEffect(() => {
+    if (!active) {
+      setLevel(0);
+      return;
+    }
+    let i = 0;
+    const id = setInterval(() => {
+      i += 1;
+      setLevel(i);
+      if (i >= max) clearInterval(id);
+    }, stepMs);
+    return () => clearInterval(id);
+  }, [active, max, stepMs]);
+  return level;
 }
 
 // Reuses the .ny-sparkle keyframe (built for the confetti burst) but scattered along the
@@ -349,14 +364,17 @@ function SnowBurst() {
   ));
 }
 
-// Wraps the hero title with a Santa hat + a cap of snow sitting on top — hovering (mouse)
-// or touching (phone) scatters the snow into flakes, which settle back a few seconds later.
+// Wraps the hero title with a Santa hat + snow that gradually settles onto the letters'
+// own top contour — hovering (mouse) or touching (phone) melts it off (with a burst of
+// flakes), and it builds back up over ~1s once the pointer's been away for a few seconds.
 // Only active when New Year mode + the snow effect are both on; otherwise just the title.
 export function SnowCapTitle({ children }) {
   const [settings, setSettings] = useState(null);
   const [dispersed, setDispersed] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
   const timeoutRef = useRef(null);
+  const snowActive = Boolean(settings?.enabled && settings?.snow) && !dispersed;
+  const level = useGrowingLevel(snowActive, 7, 130);
 
   useEffect(() => {
     getSettings("newYear")
@@ -372,14 +390,18 @@ export function SnowCapTitle({ children }) {
     setDispersed(true);
     setBurstKey((k) => k + 1);
     clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => setDispersed(false), 4000);
+    timeoutRef.current = setTimeout(() => setDispersed(false), 3500);
   };
 
   return (
-    <span className="relative inline-block" onMouseEnter={scatter} onTouchStart={scatter}>
+    <span
+      className="relative inline-block"
+      style={{ textShadow: buildSnowTextShadow(level, 0.03), transition: "text-shadow 0.15s linear" }}
+      onMouseEnter={scatter}
+      onTouchStart={scatter}
+    >
       {children}
       <SantaHat src={HAT_SRC} />
-      <SnowCap dispersed={dispersed} />
       {dispersed && <SnowBurst key={burstKey} />}
     </span>
   );
@@ -393,7 +415,9 @@ export function SnowCapTitle({ children }) {
 export function HeroSnowDrift() {
   const [settings, setSettings] = useState(null);
   const [scattered, setScattered] = useState(false);
+  const [grown, setGrown] = useState(false);
   const timeoutRef = useRef(null);
+  const ready = Boolean(settings?.enabled && settings?.snow);
 
   useEffect(() => {
     getSettings("newYear")
@@ -403,7 +427,18 @@ export function HeroSnowDrift() {
 
   useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
-  if (!settings?.enabled || !settings?.snow) return null;
+  // One tick after mount so the transition (not the initial render) carries the growth —
+  // "snow piling up on the ground" instead of just appearing fully formed.
+  useEffect(() => {
+    if (!ready) {
+      setGrown(false);
+      return;
+    }
+    const id = setTimeout(() => setGrown(true), 50);
+    return () => clearTimeout(id);
+  }, [ready]);
+
+  if (!ready) return null;
 
   const scatter = () => {
     setScattered(true);
@@ -413,7 +448,10 @@ export function HeroSnowDrift() {
 
   return (
     <div className="absolute bottom-0 left-0 w-full h-0 overflow-visible" aria-hidden="true">
-      <div className="pointer-events-none">
+      <div
+        className="pointer-events-none transition-all duration-[1800ms] ease-out"
+        style={{ transform: grown ? "scaleY(1)" : "scaleY(0)", transformOrigin: "bottom", opacity: grown ? 1 : 0 }}
+      >
         <SnowClumps count={26} base={38} jitter={20} unit="px" edge="bottom" overlap={0.45} scattered={scattered} />
       </div>
       <div
