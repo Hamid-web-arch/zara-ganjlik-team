@@ -5,7 +5,7 @@ import TeamSwiper from "../components/TeamSwiper";
 import { useLanguage } from "../lib/i18n/languageContext";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { BackToTop, CountUp, Reveal, ScrollProgressBar } from "../components/ui";
-import NewYearEffects from "../components/NewYearEffects";
+import NewYearEffects, { SnowCapTitle } from "../components/NewYearEffects";
 
 const DEFAULT_HERO_IMAGE = "https://images.unsplash.com/photo-1441986300917-64674bd600d8";
 const DEFAULT_ENERGY_VIDEO = "https://vjs.zencdn.net/v/oceans.mp4";
@@ -226,7 +226,10 @@ export default function HomePage() {
         <div className="relative z-10 text-center px-4 animate-entrance">
           <span className="text-[10px] uppercase tracking-[0.6em] mb-6 block text-white/60">{t.hero.eyebrow}</span>
           <h1 className="text-6xl md:text-[120px] font-black leading-none uppercase tracking-tighter text-white">
-            <span>{heroTitle}</span> <br />
+            <span>
+              <SnowCapTitle>{heroTitle}</SnowCapTitle>
+            </span>{" "}
+            <br />
             <span className="text-outline font-fashion italic lowercase tracking-normal font-light">{t.hero.team}</span>
           </h1>
           <p className="mt-8 text-gray-400 font-light text-sm md:text-base max-w-lg mx-auto leading-relaxed uppercase tracking-widest">

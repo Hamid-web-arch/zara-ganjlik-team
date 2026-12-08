@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getSettings } from "../lib/api";
 import { useLanguage } from "../lib/i18n/languageContext";
 
@@ -143,6 +143,112 @@ function SparkleBurst() {
         </span>
       ))}
     </div>
+  );
+}
+
+function SantaHat() {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      className="absolute -top-[42%] -left-[8%] w-[26%] min-w-[28px] max-w-[64px] -rotate-[18deg] pointer-events-none select-none"
+      style={{ filter: "drop-shadow(0 2px 3px rgba(0,0,0,0.35))" }}
+      aria-hidden="true"
+    >
+      <path d="M10,92 Q2,58 28,42 Q50,22 82,18 Q98,16 92,3 Q103,9 97,24 Q88,46 62,56 Q38,65 22,86 Q16,94 10,92 Z" fill="#d42f2f" />
+      <circle cx="93" cy="10" r="11" fill="#ffffff" />
+      <path d="M6,90 Q30,72 58,80 Q32,98 6,90 Z" fill="#ffffff" />
+    </svg>
+  );
+}
+
+// A jagged white silhouette sitting on the top edge of the text, like a snow drift — fades
+// out (via `dispersed`) instead of just vanishing, so the "scatter" reads as cause/effect.
+function SnowCap({ dispersed }) {
+  return (
+    <svg
+      viewBox="0 0 200 30"
+      preserveAspectRatio="none"
+      className={`absolute left-0 w-full transition-opacity duration-500 pointer-events-none select-none ${
+        dispersed ? "opacity-0" : "opacity-100"
+      }`}
+      style={{ top: "-6%", height: "24%" }}
+      aria-hidden="true"
+    >
+      <path
+        d="M0,30 L0,15 Q8,5 18,14 Q28,3 38,13 Q50,2 61,12 Q73,2 84,11 Q96,1 107,10 Q119,2 131,11 Q143,3 154,12 Q167,4 179,13 Q190,6 200,15 L200,30 Z"
+        fill="#ffffff"
+        opacity="0.95"
+      />
+    </svg>
+  );
+}
+
+// Reuses the .ny-sparkle keyframe (built for the confetti burst) but scattered along the
+// top edge instead of from one center point, and with ❄ instead of stars — remounted via
+// `key` on every hover/touch so the burst replays each time.
+function SnowBurst() {
+  const flakes = useMemo(
+    () =>
+      Array.from({ length: 16 }, (_, i) => ({
+        id: i,
+        left: Math.random() * 100,
+        dx: (Math.random() - 0.5) * 90,
+        dy: -(20 + Math.random() * 55),
+        delay: Math.random() * 0.15,
+        size: 8 + Math.random() * 9,
+      })),
+    []
+  );
+  return flakes.map((f) => (
+    <span
+      key={f.id}
+      className="absolute top-0 ny-sparkle pointer-events-none select-none"
+      style={{
+        left: `${f.left}%`,
+        fontSize: f.size,
+        animationDelay: `${f.delay}s`,
+        "--ny-dx": `${f.dx}px`,
+        "--ny-dy": `${f.dy}px`,
+      }}
+    >
+      ❄
+    </span>
+  ));
+}
+
+// Wraps the hero title with a Santa hat + a cap of snow sitting on top — hovering (mouse)
+// or touching (phone) scatters the snow into flakes, which settle back a few seconds later.
+// Only active when New Year mode + the snow effect are both on; otherwise just the title.
+export function SnowCapTitle({ children }) {
+  const [settings, setSettings] = useState(null);
+  const [dispersed, setDispersed] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
+  const timeoutRef = useRef(null);
+
+  useEffect(() => {
+    getSettings("newYear")
+      .then(setSettings)
+      .catch((error) => console.error("Yeni il ayarları yüklənərkən xəta:", error));
+  }, []);
+
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
+
+  if (!settings?.enabled || !settings?.snow) return children;
+
+  const scatter = () => {
+    setDispersed(true);
+    setBurstKey((k) => k + 1);
+    clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => setDispersed(false), 4000);
+  };
+
+  return (
+    <span className="relative inline-block" onMouseEnter={scatter} onTouchStart={scatter}>
+      {children}
+      <SantaHat />
+      <SnowCap dispersed={dispersed} />
+      {dispersed && <SnowBurst key={burstKey} />}
+    </span>
   );
 }
 
