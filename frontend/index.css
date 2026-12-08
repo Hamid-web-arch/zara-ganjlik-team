@@ -284,6 +284,51 @@ input:-webkit-autofill {
   transform-origin: bottom;
   animation: bar-grow 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+/* ---------- New Year mode (frontend/components/NewYearEffects.jsx) ----------
+   Toggled per-effect from the admin panel; all purely decorative and click-through. */
+@keyframes ny-snow-fall {
+  from { transform: translateY(-10vh); }
+  to { transform: translateY(110vh); }
+}
+.ny-snowflake {
+  color: #e0f2ff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  animation-name: ny-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  user-select: none;
+}
+
+@keyframes ny-float {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-18px) rotate(6deg); }
+}
+.ny-float {
+  animation-name: ny-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+@keyframes ny-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.ny-bulb {
+  animation: ny-twinkle 1.6s ease-in-out infinite;
+}
+
+@keyframes ny-confetti-fall {
+  0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(110vh) rotate(var(--ny-rotate, 180deg)); opacity: 0.9; }
+}
+.ny-confetti {
+  animation-name: ny-confetti-fall;
+  animation-timing-function: ease-in;
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+}
 }
 
 /* Soft tinted icon backgrounds stay readable in the admin dark mode. */
@@ -297,6 +342,7 @@ input:-webkit-autofill {
 .admin-light.dark .bg-teal-50 { background-color: rgb(20 184 166 / 0.15); }
 .admin-light.dark .bg-indigo-50 { background-color: rgb(99 102 241 / 0.15); }
 .admin-light.dark .bg-orange-50 { background-color: rgb(249 115 22 / 0.15); }
+.admin-light.dark .bg-blue-50 { background-color: rgb(37 99 235 / 0.15); }
 .admin-light.dark .bg-zinc-100 { background-color: #27272a; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -315,7 +361,11 @@ input:-webkit-autofill {
   .animate-entrance,
   .animate-infinite-zoom,
   .animate-bounce,
-  .animate-pulse {
+  .animate-pulse,
+  .ny-snowflake,
+  .ny-float,
+  .ny-bulb,
+  .ny-confetti {
     animation: none !important;
   }
   .animate-entrance { opacity: 1; }
