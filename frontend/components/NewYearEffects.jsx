@@ -39,11 +39,17 @@ function Snowfall() {
 
 // A one-shot pass every ~22s (the keyframe spends most of its cycle parked off-screen),
 // instead of random emoji scattered around — reads as a deliberate little event rather
-// than background clutter.
+// than background clutter. Two separately-animated layers: the outer div flies across
+// (slow), the inner span bobs/tilts (fast) — nested elements compose their own transforms
+// independently, so the bounce doesn't fight the horizontal travel. The twinkling dots
+// trailing behind are plain children of the flying div, so they travel with it for free.
 function SantaSleigh() {
   return (
-    <div className="absolute top-24 left-0 ny-sleigh text-3xl md:text-4xl whitespace-nowrap">
-      🦌🦌🛷🎅
+    <div className="absolute top-24 left-0 ny-sleigh whitespace-nowrap flex items-end gap-1.5">
+      <span className="text-xs ny-bulb" style={{ animationDelay: "0.1s" }}>✨</span>
+      <span className="text-base ny-bulb" style={{ animationDelay: "0.4s" }}>✨</span>
+      <span className="text-[10px] ny-bulb" style={{ animationDelay: "0.7s" }}>⭐</span>
+      <span className="inline-block ny-sleigh-bob text-3xl md:text-4xl">🦌🦌🛷🎅</span>
     </div>
   );
 }

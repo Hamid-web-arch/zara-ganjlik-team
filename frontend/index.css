@@ -326,6 +326,17 @@ input:-webkit-autofill {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
 }
 
+/* Fast bob+tilt on the sleigh itself, layered on top of the slow horizontal flight above —
+   reads as galloping reindeer rather than a flat icon sliding across. */
+@keyframes ny-sleigh-bob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-10px) rotate(4deg); }
+}
+.ny-sleigh-bob {
+  transform-origin: center bottom;
+  animation: ny-sleigh-bob 0.5s ease-in-out infinite;
+}
+
 @keyframes ny-sparkle-burst {
   0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
   100% { transform: translate(var(--ny-dx), var(--ny-dy)) scale(1); opacity: 0; }
@@ -398,6 +409,7 @@ input:-webkit-autofill {
   .ny-snowflake,
   .ny-bulb,
   .ny-sleigh,
+  .ny-sleigh-bob,
   .ny-sparkle,
   .ny-countdown-glow,
   .ny-countdown-pop,
