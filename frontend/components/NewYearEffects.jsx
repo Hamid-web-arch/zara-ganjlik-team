@@ -7,7 +7,90 @@ const SPARKLE_GLYPHS = ["✨", "⭐", "❄"];
 const SNOW_GLYPHS = ["❄", "❅", "❆"];
 // Set once a real hat image is saved into public/ (e.g. "/images/santa-hat.png") — until
 // then SantaHat renders nothing rather than another hand-drawn placeholder.
-const HAT_SRC = "";
+const HAT_SRC = "/images/santa-hat.png";
+
+// Flood-fills near-white pixels connected to the image's own border out to transparent,
+// leaving any white that's enclosed by non-white pixels (e.g. the hat's fur trim) alone —
+// a flat color-key threshold would eat into that fur too, since it's nearly as pale as the
+// backdrop. Runs once per image load on an offscreen canvas; same-origin (served from our
+// own public/) so it never taints the canvas.
+function removeWhiteBackground(img, threshold = 18) {
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0);
+  const { width, height } = canvas;
+  const imageData = ctx.getImageData(0, 0, width, height);
+  const data = imageData.data;
+  const visited = new Uint8Array(width * height);
+
+  const isNearWhite = (idx) => {
+    const o = idx * 4;
+    return data[o] > 255 - threshold && data[o + 1] > 255 - threshold && data[o + 2] > 255 - threshold;
+  };
+
+  const queue = [];
+  const pushIfWhite = (x, y) => {
+    if (x < 0 || x >= width || y < 0 || y >= height) return;
+    const idx = y * width + x;
+    if (visited[idx] || !isNearWhite(idx)) return;
+    visited[idx] = 1;
+    queue.push(idx);
+  };
+
+  for (let x = 0; x < width; x++) {
+    pushIfWhite(x, 0);
+    pushIfWhite(x, height - 1);
+  }
+  for (let y = 0; y < height; y++) {
+    pushIfWhite(0, y);
+    pushIfWhite(width - 1, y);
+  }
+
+  while (queue.length) {
+    const idx = queue.pop();
+    data[idx * 4 + 3] = 0;
+    const x = idx % width;
+    const y = (idx - x) / width;
+    pushIfWhite(x + 1, y);
+    pushIfWhite(x - 1, y);
+    pushIfWhite(x, y + 1);
+    pushIfWhite(x, y - 1);
+  }
+
+  ctx.putImageData(imageData, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+
+function useWhiteKeyedSrc(src) {
+  const [keyedSrc, setKeyedSrc] = useState(null);
+
+  useEffect(() => {
+    if (!src) {
+      setKeyedSrc(null);
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        setKeyedSrc(removeWhiteBackground(img));
+      } catch (error) {
+        console.error("Papaq şəklinin fonu silinərkən xəta:", error);
+        setKeyedSrc(src); // shows the original (with its white box) rather than nothing
+      }
+    };
+    img.onerror = () => setKeyedSrc(null);
+    img.src = src;
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
+  return keyedSrc;
+}
 
 function Snowfall() {
   const flakes = useMemo(
@@ -149,13 +232,54 @@ function SparkleBurst() {
   );
 }
 
-// No real asset yet (a hand-drawn SVG attempt looked bad against real photography) — renders
-// nothing until a proper image is supplied, rather than shipping another crude placeholder.
+// Small rounded "snow clump" dots scattered along one edge of their positioned parent.
+// Sized in `em` (scales with the parent's font-size) when `unit` is "em" — the title needs
+// this, since a percentage `height` against an inline-block whose own height is "auto"
+// doesn't resolve the way you'd expect and blew the clumps up into a giant oval earlier.
+// For non-text parents (the bottom drift), `unit: "px"` sizes them in real pixels instead.
+//
+// `scattered` drains the clumps toward whichever edge they're already closest to — like
+// sand pouring sideways out of an hourglass: the ones near the middle travel (and fade)
+// the most, the ones already near the left/right edges barely move. Pure CSS transition on
+// a toggled inline style, so it reverses smoothly when `scattered` goes back to false.
+function SnowClumps({ count, base, jitter, unit = "em", edge = "top", overlap = 0.45, scattered = false, scatterDistance = 70 }) {
+  const clumps = useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => {
+        const leftPct = count === 1 ? 50 : (i / (count - 1)) * 94 + 3 + (Math.random() * 4 - 2);
+        return { id: i, leftPct, size: base + Math.random() * jitter, dir: leftPct < 50 ? -1 : 1 };
+      }),
+    [count, base, jitter]
+  );
+  return clumps.map((c) => {
+    const closeness = 50 - Math.abs(50 - c.leftPct); // 0 at the edges, 50 at dead center
+    const scatterPx = scattered ? c.dir * scatterDistance * (closeness / 50) : 0;
+    return (
+      <span
+        key={c.id}
+        className="absolute rounded-full bg-[#f3faff] transition-all duration-700 ease-in"
+        style={{
+          left: `${c.leftPct}%`,
+          width: `${c.size}${unit}`,
+          height: `${c.size * 0.6}${unit}`,
+          [edge]: `-${c.size * overlap}${unit}`,
+          transform: `translateX(-50%) translateX(${scatterPx}px)`,
+          opacity: scattered ? 1 - closeness / 60 : 1,
+          boxShadow: `0 ${0.08 * c.size}${unit} ${0.14 * c.size}${unit} rgba(20,60,110,0.3)`,
+        }}
+      />
+    );
+  });
+}
+
+// Renders nothing until HAT_SRC actually exists on disk (img.onerror -> null) — no crude
+// placeholder in the meantime. Its white product-photo background is removed client-side.
 function SantaHat({ src }) {
-  if (!src) return null;
+  const keyedSrc = useWhiteKeyedSrc(src);
+  if (!keyedSrc) return null;
   return (
     <img
-      src={src}
+      src={keyedSrc}
       alt=""
       className="absolute -top-[48%] -left-[10%] w-[28%] min-w-[30px] max-w-[70px] -rotate-[15deg] pointer-events-none select-none"
       style={{ filter: "drop-shadow(0 3px 4px rgba(0,0,0,0.4))" }}
@@ -163,26 +287,20 @@ function SantaHat({ src }) {
   );
 }
 
-// A soft, rounded snow-drift silhouette sitting on the text's top edge. Plain white blended
-// straight into the (also white) hero title, so this is tinted a touch icy-blue and carries
-// its own drop-shadow to read as a separate object resting on top of the letters, not as
-// part of the type. Fades out (via `dispersed`) instead of just vanishing on scatter.
+// A row of small snow clumps resting on the title's top edge. Tinted a touch icy-blue with
+// its own drop-shadow (plain white would blend straight into the also-white title) and
+// sized in `em` so it scales with the heading's own font-size at every breakpoint instead
+// of a fixed pixel size. Fades out (via `dispersed`) instead of just vanishing on scatter.
 function SnowCap({ dispersed }) {
   return (
-    <svg
-      viewBox="0 0 200 26"
-      preserveAspectRatio="none"
-      className={`absolute left-0 w-full transition-opacity duration-500 pointer-events-none select-none ${
+    <span
+      className={`absolute inset-0 transition-opacity duration-500 pointer-events-none select-none ${
         dispersed ? "opacity-0" : "opacity-100"
       }`}
-      style={{ top: "-10%", height: "26%", filter: "drop-shadow(0 2px 2px rgba(20,60,110,0.35))" }}
       aria-hidden="true"
     >
-      <path
-        d="M0,26 L0,16 C4,8 10,8 14,14 C18,6 26,6 30,13 C34,5 44,5 48,12 C53,4 64,4 68,11 C73,4 84,4 88,11 C93,4 104,4 108,11 C113,4 124,4 128,11 C133,4 144,4 148,11 C153,4 163,4 167,11 C172,5 181,5 185,12 C189,6 196,7 200,15 L200,26 Z"
-        fill="#f3faff"
-      />
-    </svg>
+      <SnowClumps count={6} base={0.16} jitter={0.08} unit="em" edge="top" overlap={0.55} />
+    </span>
   );
 }
 
@@ -255,13 +373,15 @@ export function SnowCapTitle({ children }) {
   );
 }
 
-// Snow piled along the bottom edge of the Hero section, like a drift on the ground. Leans
-// side to side as the cursor moves (a continuous sway, not a one-shot scatter like the
-// title's snow cap) — tracked on `window` and fully pointer-events-none, so it can never
-// block clicks on the scroll indicator or anything else underneath it.
+// Snow piled along the bottom edge of the Hero section. Hovering (desktop) or tapping
+// (mobile) drains it to the sides like sand pouring out of an hourglass — it resettles a
+// few seconds later. The invisible hit-zone that listens for that is a separate, short
+// strip kept below the scroll-indicator link's own area, so it can be pointer-events-auto
+// without stealing that link's clicks; the clumps themselves stay pointer-events-none.
 export function HeroSnowDrift() {
   const [settings, setSettings] = useState(null);
-  const [tilt, setTilt] = useState(0);
+  const [scattered, setScattered] = useState(false);
+  const timeoutRef = useRef(null);
 
   useEffect(() => {
     getSettings("newYear")
@@ -269,28 +389,27 @@ export function HeroSnowDrift() {
       .catch((error) => console.error("Yeni il ayarları yüklənərkən xəta:", error));
   }, []);
 
-  useEffect(() => {
-    if (!settings?.enabled || !settings?.snow) return;
-    const handleMove = (e) => setTilt((e.clientX / window.innerWidth - 0.5) * 14);
-    window.addEventListener("mousemove", handleMove);
-    return () => window.removeEventListener("mousemove", handleMove);
-  }, [settings]);
+  useEffect(() => () => clearTimeout(timeoutRef.current), []);
 
   if (!settings?.enabled || !settings?.snow) return null;
 
+  const scatter = () => {
+    setScattered(true);
+    clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => setScattered(false), 3200);
+  };
+
   return (
-    <div className="absolute bottom-0 left-0 w-full h-14 md:h-20 pointer-events-none overflow-visible" aria-hidden="true">
-      <svg
-        viewBox="0 0 400 60"
-        preserveAspectRatio="none"
-        className="absolute bottom-0 left-0 w-full h-full transition-transform duration-300 ease-out"
-        style={{ transform: `rotate(${tilt}deg)`, transformOrigin: "bottom center", filter: "drop-shadow(0 -2px 6px rgba(20,60,110,0.3))" }}
-      >
-        <path
-          d="M0,60 L0,30 C20,10 40,22 60,14 C80,6 100,20 120,12 C140,4 160,18 180,10 C200,3 220,16 240,9 C260,2 280,15 300,8 C320,2 340,14 360,7 C375,3 390,12 400,20 L400,60 Z"
-          fill="#f3faff"
-        />
-      </svg>
+    <div className="absolute bottom-0 left-0 w-full h-0 overflow-visible" aria-hidden="true">
+      <div className="pointer-events-none">
+        <SnowClumps count={12} base={34} jitter={22} unit="px" edge="bottom" overlap={0.4} scattered={scattered} />
+      </div>
+      <div
+        className="absolute bottom-0 left-0 w-full h-10 pointer-events-auto cursor-pointer"
+        onMouseEnter={scatter}
+        onTouchStart={scatter}
+        onClick={scatter}
+      />
     </div>
   );
 }
