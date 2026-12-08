@@ -300,34 +300,67 @@ input:-webkit-autofill {
   user-select: none;
 }
 
-@keyframes ny-float {
-  0%, 100% { transform: translateY(0) rotate(-6deg); }
-  50% { transform: translateY(-18px) rotate(6deg); }
-}
-.ny-float {
-  animation-name: ny-float;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
-}
-
 @keyframes ny-twinkle {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.25; }
 }
 .ny-bulb {
+  display: inline-block;
   animation: ny-twinkle 1.6s ease-in-out infinite;
 }
 
-@keyframes ny-confetti-fall {
-  0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
-  100% { transform: translateY(110vh) rotate(var(--ny-rotate, 180deg)); opacity: 0.9; }
+/* Spends most of its 22s cycle parked off-screen (28%-100% stay at the same translateX) —
+   one deliberate pass across the top instead of a constant back-and-forth. */
+@keyframes ny-sleigh-fly {
+  0% { transform: translateX(-20vw); opacity: 0; }
+  5% { opacity: 1; }
+  28% { transform: translateX(120vw); opacity: 1; }
+  28.1%, 100% { transform: translateX(120vw); opacity: 0; }
 }
-.ny-confetti {
-  animation-name: ny-confetti-fall;
-  animation-timing-function: ease-in;
+.ny-sleigh {
+  position: absolute;
+  animation-name: ny-sleigh-fly;
+  animation-duration: 22s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+@keyframes ny-sparkle-burst {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
+  100% { transform: translate(var(--ny-dx), var(--ny-dy)) scale(1); opacity: 0; }
+}
+.ny-sparkle {
+  animation-name: ny-sparkle-burst;
+  animation-duration: 1.6s;
+  animation-timing-function: ease-out;
   animation-iteration-count: 1;
   animation-fill-mode: forwards;
+}
+
+@keyframes ny-countdown-glow {
+  0%, 100% { box-shadow: 0 0 18px 2px rgba(255, 196, 0, 0.5); }
+  50% { box-shadow: 0 0 30px 8px rgba(255, 196, 0, 0.8); }
+}
+.ny-countdown-glow {
+  animation: ny-countdown-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes ny-countdown-pop {
+  0% { transform: scale(0.6) translateY(20px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.ny-countdown-pop {
+  animation: ny-countdown-pop 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ny-shine-sweep {
+  0% { transform: translateX(-120%); }
+  60%, 100% { transform: translateX(120%); }
+}
+.ny-countdown-shine {
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  animation: ny-shine-sweep 3.5s ease-in-out infinite;
 }
 }
 
@@ -363,9 +396,12 @@ input:-webkit-autofill {
   .animate-bounce,
   .animate-pulse,
   .ny-snowflake,
-  .ny-float,
   .ny-bulb,
-  .ny-confetti {
+  .ny-sleigh,
+  .ny-sparkle,
+  .ny-countdown-glow,
+  .ny-countdown-pop,
+  .ny-countdown-shine {
     animation: none !important;
   }
   .animate-entrance { opacity: 1; }

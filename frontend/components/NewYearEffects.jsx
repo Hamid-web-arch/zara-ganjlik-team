@@ -3,7 +3,8 @@ import { getSettings } from "../lib/api";
 import { useLanguage } from "../lib/i18n/languageContext";
 
 const BULB_COLORS = ["#ff4d4d", "#4dff88", "#ffd24d", "#4dc3ff", "#ff4dd2"];
-const CONFETTI_COLORS = ["#ff4d4d", "#4dff88", "#ffd24d", "#4dc3ff", "#ff4dd2", "#ffffff"];
+const SPARKLE_GLYPHS = ["✨", "⭐", "❄"];
+const SNOW_GLYPHS = ["❄", "❅", "❆"];
 
 function Snowfall() {
   const flakes = useMemo(
@@ -15,6 +16,7 @@ function Snowfall() {
         duration: 8 + Math.random() * 10,
         delay: -Math.random() * 18,
         opacity: 0.4 + Math.random() * 0.6,
+        glyph: SNOW_GLYPHS[i % SNOW_GLYPHS.length],
       })),
     []
   );
@@ -30,85 +32,112 @@ function Snowfall() {
         animationDelay: `${f.delay}s`,
       }}
     >
-      ❄
+      {f.glyph}
     </span>
   ));
 }
 
-function FloatingIcons({ emoji, count }) {
-  const icons = useMemo(
-    () =>
-      Array.from({ length: count }, (_, i) => ({
-        id: i,
-        left: 5 + Math.random() * 90,
-        top: 8 + Math.random() * 78,
-        size: 20 + Math.random() * 16,
-        duration: 4 + Math.random() * 4,
-        delay: -Math.random() * 6,
-      })),
-    [count]
+// A one-shot pass every ~22s (the keyframe spends most of its cycle parked off-screen),
+// instead of random emoji scattered around — reads as a deliberate little event rather
+// than background clutter.
+function SantaSleigh() {
+  return (
+    <div className="absolute top-24 left-0 ny-sleigh text-3xl md:text-4xl whitespace-nowrap">
+      🦌🦌🛷🎅
+    </div>
   );
-  return icons.map((ic) => (
-    <span
-      key={ic.id}
-      className="absolute ny-float"
-      style={{
-        left: `${ic.left}%`,
-        top: `${ic.top}%`,
-        fontSize: ic.size,
-        animationDuration: `${ic.duration}s`,
-        animationDelay: `${ic.delay}s`,
-      }}
-    >
-      {emoji}
-    </span>
-  ));
 }
 
-function GarlandLights() {
+function CornerTree() {
+  return (
+    <div className="absolute bottom-6 right-4 md:right-8">
+      <div className="relative inline-block text-5xl md:text-6xl leading-none">
+        🎄
+        <span className="absolute -top-1 left-1 text-xs ny-bulb" style={{ animationDelay: "0s" }}>
+          ✨
+        </span>
+        <span className="absolute top-4 -right-1 text-[10px] ny-bulb" style={{ animationDelay: "0.5s" }}>
+          ⭐
+        </span>
+        <span className="absolute bottom-3 -left-2 text-[10px] ny-bulb" style={{ animationDelay: "1s" }}>
+          ✨
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// A draped garland instead of a flat row: each bulb's own vertical offset follows a sine
+// wave, so the string actually sags between "nails" like a real one would.
+function Garland() {
   const bulbs = useMemo(
-    () => Array.from({ length: 24 }, (_, i) => ({ id: i, color: BULB_COLORS[i % BULB_COLORS.length], delay: i * 0.12 })),
+    () =>
+      Array.from({ length: 20 }, (_, i) => {
+        const t = i / 19;
+        return {
+          id: i,
+          color: BULB_COLORS[i % BULB_COLORS.length],
+          delay: i * 0.1,
+          dip: Math.round(Math.sin(t * Math.PI * 4) * 6 + 8),
+        };
+      }),
     []
   );
   return (
-    <div className="absolute top-0 left-0 w-full flex justify-between px-3 pt-1.5">
+    <div className="absolute top-0 left-0 w-full flex justify-between px-3 pt-1">
       {bulbs.map((b) => (
         <span
           key={b.id}
-          className="w-2.5 h-2.5 rounded-full ny-bulb"
-          style={{ backgroundColor: b.color, boxShadow: `0 0 6px 2px ${b.color}`, animationDelay: `${b.delay}s` }}
+          className="w-2.5 h-2.5 rounded-full ny-bulb shrink-0"
+          style={{
+            backgroundColor: b.color,
+            boxShadow: `0 0 6px 2px ${b.color}`,
+            marginTop: `${b.dip}px`,
+            animationDelay: `${b.delay}s`,
+          }}
         />
       ))}
     </div>
   );
 }
 
-function Confetti() {
-  const pieces = useMemo(
+// Stars/snowflakes bursting outward from one point and fading — classier than falling
+// colored rectangles, and reads clearly as a one-time "ta-da" on page load.
+function SparkleBurst() {
+  const sparkles = useMemo(
     () =>
-      Array.from({ length: 40 }, (_, i) => ({
-        id: i,
-        left: Math.random() * 100,
-        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-        duration: 2.5 + Math.random() * 1.5,
-        delay: Math.random() * 0.6,
-        rotate: Math.random() * 360,
-      })),
+      Array.from({ length: 28 }, (_, i) => {
+        const angle = (i / 28) * Math.PI * 2;
+        const distance = 40 + Math.random() * 70;
+        return {
+          id: i,
+          glyph: SPARKLE_GLYPHS[i % SPARKLE_GLYPHS.length],
+          dx: Math.cos(angle) * distance,
+          dy: Math.sin(angle) * distance,
+          delay: Math.random() * 0.3,
+          size: 14 + Math.random() * 12,
+        };
+      }),
     []
   );
-  return pieces.map((p) => (
-    <span
-      key={p.id}
-      className="absolute top-0 w-2 h-3 ny-confetti"
-      style={{
-        left: `${p.left}%`,
-        backgroundColor: p.color,
-        animationDuration: `${p.duration}s`,
-        animationDelay: `${p.delay}s`,
-        "--ny-rotate": `${p.rotate}deg`,
-      }}
-    />
-  ));
+  return (
+    <div className="absolute top-1/3 left-1/2">
+      {sparkles.map((sp) => (
+        <span
+          key={sp.id}
+          className="absolute ny-sparkle"
+          style={{
+            fontSize: sp.size,
+            animationDelay: `${sp.delay}s`,
+            "--ny-dx": `${sp.dx}px`,
+            "--ny-dy": `${sp.dy}px`,
+          }}
+        >
+          {sp.glyph}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function daysUntilNewYear() {
@@ -118,11 +147,18 @@ function daysUntilNewYear() {
   return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
 }
 
+// Deliberately the most visually loud piece — glowing gradient card, pop-in entrance, a
+// recurring shine sweep — the one effect the site owner specifically wanted to stand out.
 function CountdownBanner({ s }) {
   const days = daysUntilNewYear();
   return (
-    <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-black/70 text-white text-[9px] md:text-[10px] uppercase tracking-widest px-4 py-2 rounded-full backdrop-blur-sm border border-white/20 whitespace-nowrap">
-      🎄 {days <= 0 ? s.happyNewYear : s.daysLeft.replace("{n}", days)}
+    <div className="absolute bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:right-6 md:translate-x-0 ny-countdown-pop">
+      <div className="relative bg-gradient-to-br from-red-600 via-rose-600 to-emerald-700 rounded-2xl px-6 py-4 shadow-2xl border-2 border-amber-300/70 ny-countdown-glow overflow-hidden max-w-[220px]">
+        <span className="absolute inset-0 ny-countdown-shine" />
+        <p className="relative text-white font-black text-sm md:text-base text-center leading-snug drop-shadow">
+          🎄 {days <= 0 ? s.happyNewYear : s.daysLeft.replace("{n}", days)}
+        </p>
+      </div>
     </div>
   );
 }
@@ -145,11 +181,11 @@ export default function NewYearEffects() {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[90] overflow-hidden" aria-hidden="true">
-      {settings.lights && <GarlandLights />}
+      {settings.lights && <Garland />}
       {settings.snow && <Snowfall />}
-      {settings.elves && <FloatingIcons emoji="🧝" count={6} />}
-      {settings.gifts && <FloatingIcons emoji="🎁" count={6} />}
-      {settings.confetti && <Confetti />}
+      {settings.elves && <SantaSleigh />}
+      {settings.gifts && <CornerTree />}
+      {settings.confetti && <SparkleBurst />}
       {settings.countdown && <CountdownBanner s={s} />}
     </div>
   );
