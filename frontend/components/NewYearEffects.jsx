@@ -232,44 +232,56 @@ function SparkleBurst() {
   );
 }
 
-// Small rounded "snow clump" dots scattered along one edge of their positioned parent.
-// Sized in `em` (scales with the parent's font-size) when `unit` is "em" — the title needs
-// this, since a percentage `height` against an inline-block whose own height is "auto"
-// doesn't resolve the way you'd expect and blew the clumps up into a giant oval earlier.
-// For non-text parents (the bottom drift), `unit: "px"` sizes them in real pixels instead.
+// Separate circles with gaps between them read as scattered salt grains, not snow — the
+// classic CSS "goo/metaball" fix: pack many overlapping circles tightly, blur them into one
+// another, then crank contrast back up to snap the blurred halos into one continuous, soft-
+// edged mass. `drop-shadow` is chained onto the same filter so the shadow falls on the
+// merged shape as a whole, not per-circle. Sized in `em` (scales with the parent's own
+// font-size) when `unit` is "em" — needed for the title, since a percentage `height`
+// against an inline-block whose own height is "auto" doesn't resolve as you'd expect and
+// blew an earlier SVG attempt up into a giant oval. The bottom drift uses `unit: "px"`.
 //
 // `scattered` drains the clumps toward whichever edge they're already closest to — like
 // sand pouring sideways out of an hourglass: the ones near the middle travel (and fade)
 // the most, the ones already near the left/right edges barely move. Pure CSS transition on
 // a toggled inline style, so it reverses smoothly when `scattered` goes back to false.
-function SnowClumps({ count, base, jitter, unit = "em", edge = "top", overlap = 0.45, scattered = false, scatterDistance = 70 }) {
+function SnowClumps({ count, base, jitter, unit = "em", edge = "top", overlap = 0.5, scattered = false, scatterDistance = 70 }) {
   const clumps = useMemo(
     () =>
       Array.from({ length: count }, (_, i) => {
-        const leftPct = count === 1 ? 50 : (i / (count - 1)) * 94 + 3 + (Math.random() * 4 - 2);
-        return { id: i, leftPct, size: base + Math.random() * jitter, dir: leftPct < 50 ? -1 : 1 };
+        const leftPct = count === 1 ? 50 : (i / (count - 1)) * 100;
+        return { id: i, leftPct, size: base + Math.random() * jitter, heightMul: 0.55 + Math.random() * 0.35, dir: leftPct < 50 ? -1 : 1 };
       }),
     [count, base, jitter]
   );
-  return clumps.map((c) => {
-    const closeness = 50 - Math.abs(50 - c.leftPct); // 0 at the edges, 50 at dead center
-    const scatterPx = scattered ? c.dir * scatterDistance * (closeness / 50) : 0;
-    return (
-      <span
-        key={c.id}
-        className="absolute rounded-full bg-[#f3faff] transition-all duration-700 ease-in"
-        style={{
-          left: `${c.leftPct}%`,
-          width: `${c.size}${unit}`,
-          height: `${c.size * 0.6}${unit}`,
-          [edge]: `-${c.size * overlap}${unit}`,
-          transform: `translateX(-50%) translateX(${scatterPx}px)`,
-          opacity: scattered ? 1 - closeness / 60 : 1,
-          boxShadow: `0 ${0.08 * c.size}${unit} ${0.14 * c.size}${unit} rgba(20,60,110,0.3)`,
-        }}
-      />
-    );
-  });
+  const blur = unit === "em" ? "0.07em" : "7px";
+  const shadowOffset = unit === "em" ? "0.05em" : "4px";
+  const shadowBlur = unit === "em" ? "0.08em" : "7px";
+  return (
+    <div
+      className="absolute inset-0"
+      style={{ filter: `blur(${blur}) contrast(24) drop-shadow(0 ${shadowOffset} ${shadowBlur} rgba(20,60,110,0.35))` }}
+    >
+      {clumps.map((c) => {
+        const closeness = 50 - Math.abs(50 - c.leftPct); // 0 at the edges, 50 at dead center
+        const scatterPx = scattered ? c.dir * scatterDistance * (closeness / 50) : 0;
+        return (
+          <span
+            key={c.id}
+            className="absolute rounded-full bg-[#f6fbff] transition-all duration-700 ease-in"
+            style={{
+              left: `${c.leftPct}%`,
+              width: `${c.size}${unit}`,
+              height: `${c.size * c.heightMul}${unit}`,
+              [edge]: `-${c.size * overlap}${unit}`,
+              transform: `translateX(-50%) translateX(${scatterPx}px)`,
+              opacity: scattered ? 1 - closeness / 60 : 1,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
 }
 
 // Renders nothing until HAT_SRC actually exists on disk (img.onerror -> null) — no crude
@@ -299,7 +311,7 @@ function SnowCap({ dispersed }) {
       }`}
       aria-hidden="true"
     >
-      <SnowClumps count={6} base={0.16} jitter={0.08} unit="em" edge="top" overlap={0.55} />
+      <SnowClumps count={18} base={0.22} jitter={0.1} unit="em" edge="top" overlap={0.5} />
     </span>
   );
 }
@@ -402,7 +414,7 @@ export function HeroSnowDrift() {
   return (
     <div className="absolute bottom-0 left-0 w-full h-0 overflow-visible" aria-hidden="true">
       <div className="pointer-events-none">
-        <SnowClumps count={12} base={34} jitter={22} unit="px" edge="bottom" overlap={0.4} scattered={scattered} />
+        <SnowClumps count={26} base={38} jitter={20} unit="px" edge="bottom" overlap={0.45} scattered={scattered} />
       </div>
       <div
         className="absolute bottom-0 left-0 w-full h-10 pointer-events-auto cursor-pointer"
