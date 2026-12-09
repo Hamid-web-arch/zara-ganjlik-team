@@ -30,6 +30,7 @@ function toProfile(member) {
     email: member.email,
     accessLevel: member.access_level,
     section: member.section,
+    createdAt: member.created_at,
     image: member.image,
     mustResetPassword: member.must_reset_password,
     permissions: member.permissions || [],

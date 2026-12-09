@@ -1,7 +1,7 @@
 import { notify, confirmAsync } from "../lib/notify";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { updateMember, uploadToCloudinary, forgotPassword, changePassword, updateInetCredentials } from "../lib/api";
+import { updateMember, uploadToCloudinary, forgotPassword, changePassword, updateInetCredentials, listTrainings } from "../lib/api";
 import { validateImageFile } from "../lib/fileValidation";
 import { useAuthGuard } from "../hooks/useAuthGuard";
 import { useAuth } from "../lib/authState";
@@ -15,11 +15,12 @@ const DEFAULT_AVATAR =
 
 export default function StaffProfilePage() {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const s = t.staffProfile;
   const { profile: authProfile, collectionName } = useAuthGuard();
   const { logout } = useAuth();
   const [profile, setProfile] = useState(null);
+  const [trainingStats, setTrainingStats] = useState(null); // { done, total } once loaded
   const [uploading, setUploading] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -53,6 +54,16 @@ export default function StaffProfilePage() {
   // optimistically after a successful image upload, which the hook's own value can't do.
   useEffect(() => {
     if (authProfile) setProfile(authProfile);
+  }, [authProfile]);
+
+  // listTrainings() already resolves to just this member's own targeted list (with
+  // myProgress attached per item) — StaffTrainings fetches the same thing for its own
+  // detailed view, this just needs the completed/total counts for the summary card.
+  useEffect(() => {
+    if (!authProfile) return;
+    listTrainings()
+      .then((list) => setTrainingStats({ done: list.filter((tr) => tr.myProgress?.completed).length, total: list.length }))
+      .catch((error) => console.error("Fəaliyyət xülasəsi üçün təlimlər yüklənərkən xəta:", error));
   }, [authProfile]);
 
   // Only re-sync the INET fields when the signed-in member actually changes (not on every
@@ -288,9 +299,46 @@ export default function StaffProfilePage() {
                   {profile ? profile.email : t.common.loading}
                 </p>
               </div>
+              {profile?.section && (
+                <div>
+                  <label className={`text-[8px] uppercase tracking-[0.2em] ${dim40}`}>{s.section}</label>
+                  <p className="text-sm tracking-widest mt-1">
+                    {t.adminPanel.members.sectionOptions[profile.section] || profile.section}
+                  </p>
+                </div>
+              )}
+              {profile?.createdAt && (
+                <div>
+                  <label className={`text-[8px] uppercase tracking-[0.2em] ${dim40}`}>{s.memberSince}</label>
+                  <p className="text-sm tracking-widest mt-1">
+                    {new Date(profile.createdAt).toLocaleDateString(language)}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>
+
+        {trainingStats && trainingStats.total > 0 && (
+          <div
+            className={`mt-12 p-8 border rounded-sm ${
+              dark ? "border-white/5 bg-white/5" : "border-gray-200 bg-gray-50"
+            }`}
+          >
+            <h2 className="text-[10px] uppercase tracking-[0.3em] mb-5">{s.activity.heading}</h2>
+            <p className="text-sm tracking-widest mb-3">
+              {s.activity.trainingsCompleted
+                .replace("{done}", trainingStats.done)
+                .replace("{total}", trainingStats.total)}
+            </p>
+            <div className={`h-1.5 rounded-full overflow-hidden ${dark ? "bg-white/10" : "bg-gray-200"}`}>
+              <div
+                className={`h-full rounded-full transition-all duration-700 ${dark ? "bg-white" : "bg-black"}`}
+                style={{ width: `${Math.round((trainingStats.done / trainingStats.total) * 100)}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         {profile && <StaffSchedule employeeName={profile.name} dark={dark} />}
         {profile && <StaffTrainings dark={dark} />}
