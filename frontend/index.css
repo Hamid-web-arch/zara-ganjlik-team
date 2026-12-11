@@ -284,6 +284,95 @@ input:-webkit-autofill {
   transform-origin: bottom;
   animation: bar-grow 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+/* ---------- New Year mode (frontend/components/NewYearEffects.jsx) ----------
+   Toggled per-effect from the admin panel; all purely decorative and click-through. */
+@keyframes ny-snow-fall {
+  from { transform: translateY(-10vh); }
+  to { transform: translateY(110vh); }
+}
+.ny-snowflake {
+  color: #e0f2ff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  animation-name: ny-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  user-select: none;
+}
+
+@keyframes ny-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.ny-bulb {
+  display: inline-block;
+  animation: ny-twinkle 1.6s ease-in-out infinite;
+}
+
+/* Spends most of its 22s cycle parked off-screen (28%-100% stay at the same translateX) —
+   one deliberate pass across the top instead of a constant back-and-forth. */
+@keyframes ny-sleigh-fly {
+  0% { transform: translateX(-20vw); opacity: 0; }
+  5% { opacity: 1; }
+  28% { transform: translateX(120vw); opacity: 1; }
+  28.1%, 100% { transform: translateX(120vw); opacity: 0; }
+}
+.ny-sleigh {
+  position: absolute;
+  animation-name: ny-sleigh-fly;
+  animation-duration: 22s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+/* Fast bob+tilt on the sleigh itself, layered on top of the slow horizontal flight above —
+   reads as galloping reindeer rather than a flat icon sliding across. */
+@keyframes ny-sleigh-bob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-10px) rotate(4deg); }
+}
+.ny-sleigh-bob {
+  transform-origin: center bottom;
+  animation: ny-sleigh-bob 0.5s ease-in-out infinite;
+}
+
+@keyframes ny-sparkle-burst {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
+  100% { transform: translate(var(--ny-dx), var(--ny-dy)) scale(1); opacity: 0; }
+}
+.ny-sparkle {
+  animation-name: ny-sparkle-burst;
+  animation-duration: 1.6s;
+  animation-timing-function: ease-out;
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+}
+
+@keyframes ny-countdown-glow {
+  0%, 100% { box-shadow: 0 0 18px 2px rgba(255, 196, 0, 0.5); }
+  50% { box-shadow: 0 0 30px 8px rgba(255, 196, 0, 0.8); }
+}
+.ny-countdown-glow {
+  animation: ny-countdown-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes ny-countdown-pop {
+  0% { transform: scale(0.6) translateY(20px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.ny-countdown-pop {
+  animation: ny-countdown-pop 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ny-shine-sweep {
+  0% { transform: translateX(-120%); }
+  60%, 100% { transform: translateX(120%); }
+}
+.ny-countdown-shine {
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  animation: ny-shine-sweep 3.5s ease-in-out infinite;
+}
 }
 
 /* Soft tinted icon backgrounds stay readable in the admin dark mode. */
@@ -297,6 +386,7 @@ input:-webkit-autofill {
 .admin-light.dark .bg-teal-50 { background-color: rgb(20 184 166 / 0.15); }
 .admin-light.dark .bg-indigo-50 { background-color: rgb(99 102 241 / 0.15); }
 .admin-light.dark .bg-orange-50 { background-color: rgb(249 115 22 / 0.15); }
+.admin-light.dark .bg-blue-50 { background-color: rgb(37 99 235 / 0.15); }
 .admin-light.dark .bg-zinc-100 { background-color: #27272a; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -315,7 +405,15 @@ input:-webkit-autofill {
   .animate-entrance,
   .animate-infinite-zoom,
   .animate-bounce,
-  .animate-pulse {
+  .animate-pulse,
+  .ny-snowflake,
+  .ny-bulb,
+  .ny-sleigh,
+  .ny-sleigh-bob,
+  .ny-sparkle,
+  .ny-countdown-glow,
+  .ny-countdown-pop,
+  .ny-countdown-shine {
     animation: none !important;
   }
   .animate-entrance { opacity: 1; }
