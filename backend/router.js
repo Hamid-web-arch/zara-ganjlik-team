@@ -457,6 +457,44 @@ async function settingsHandler(req, res, [key]) {
   return res.status(405).json({ error: "Method not allowed" });
 }
 
+// A schedule entry "exists" for an employee once at least one day carries real content —
+// not just the blank placeholder every member gets when a new week starts empty.
+function hasScheduleContent(entry) {
+  if (!entry?.days) return false;
+  return Object.values(entry.days).some(
+    (day) => (day?.hours?.length || 0) > 0 || Boolean(day?.note) || (day?.total !== null && day?.total !== undefined && day?.total !== "")
+  );
+}
+
+// Emails only the employees named in `notifyKeys` — the ones this particular save actually
+// targeted (an Excel import's matched rows, one edited row, or every row on "save all") —
+// never every employee the merged byEmployee happens to carry over from previous saves.
+async function notifyScheduleUpdated(byEmployee, notifyKeys) {
+  try {
+    const keys = Array.isArray(notifyKeys) ? notifyKeys.filter(Boolean) : [];
+    const targetKeys = keys.filter((key) => hasScheduleContent(byEmployee[key]));
+    if (targetKeys.length === 0) return;
+    const members = await sql`select name, email from members where kind in ('staff', 'crew')`;
+    const emailByKey = new Map(members.map((m) => [normalizeName(m.name), m.email]));
+    const baseUrl = process.env.PUBLIC_URL || "https://zara-react.vercel.app";
+    await Promise.all(
+      targetKeys.map((key) => {
+        const email = emailByKey.get(key);
+        if (!email) return null;
+        return sendEmail({
+          to: email,
+          subject: "İş qrafikiniz yeniləndi",
+          html: `<p>Bu həftə üçün iş qrafikiniz yeniləndi.</p><p><a href="${baseUrl}/staff-profile">Profilinizdə baxın</a></p>`,
+        });
+      })
+    );
+  } catch (error) {
+    // Same reasoning as notifyAdminsNewMoment — a failed notification shouldn't fail the
+    // schedule save itself, it's already saved and visible in the employee's profile either way.
+    console.error("Qrafik bildiriş e-poçtu göndərilmədi:", error);
+  }
+}
+
 // ---------- work schedule ----------
 async function scheduleHandler(req, res) {
   if (req.method === "GET") {
@@ -468,9 +506,10 @@ async function scheduleHandler(req, res) {
   if (req.method === "PUT") {
     const actor = requirePermission(req, res, "schedule");
     if (!actor) return;
-    const { weekLabel, byEmployee } = req.body || {};
+    const { weekLabel, byEmployee, notifyKeys } = req.body || {};
     let nextByEmployee = byEmployee || {};
     let finalWeekLabel = weekLabel || "";
+    let notifyTargets = Array.isArray(notifyKeys) ? notifyKeys.filter(Boolean) : [];
 
     // The General Admin (and any schedule-admin not tied to one department) keeps
     // unrestricted write access. A department manager (actor has a `section`) can only
@@ -490,6 +529,9 @@ async function scheduleHandler(req, res) {
         // A department manager editing just their own section shouldn't be able to blank
         // out the shared week label another section already set.
         finalWeekLabel = weekLabel?.trim() || fresh?.weekLabel || "";
+        // Same section fence as the merge above — a scoped actor's notifyKeys can't reach
+        // outside their own department either.
+        notifyTargets = notifyTargets.filter((key) => sectionByName.get(key) === actorRow.section);
       }
     }
 
@@ -498,6 +540,7 @@ async function scheduleHandler(req, res) {
       insert into work_schedule (id, week_label, by_employee) values ('current', ${finalWeekLabel}, ${json}::jsonb)
       on conflict (id) do update set week_label = ${finalWeekLabel}, by_employee = ${json}::jsonb, uploaded_at = now()
     `;
+    await notifyScheduleUpdated(nextByEmployee, notifyTargets);
     return res.status(200).json({ success: true });
   }
 

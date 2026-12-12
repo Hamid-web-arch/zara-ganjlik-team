@@ -117,7 +117,11 @@ export const putSettings = (key, value) => request(`/api/settings/${key}`, { met
 
 // ---------- work schedule ----------
 export const getSchedule = () => request(`/api/schedule`);
-export const putSchedule = (weekLabel, byEmployee) => request(`/api/schedule`, { method: "PUT", body: { weekLabel, byEmployee } });
+// notifyKeys: normalized-name keys this particular save actually targeted (an Excel
+// import's matched rows, one edited row, or every row on "save all") — the employees
+// who get an "your schedule was updated" email, never every key byEmployee carries over.
+export const putSchedule = (weekLabel, byEmployee, notifyKeys) =>
+  request(`/api/schedule`, { method: "PUT", body: { weekLabel, byEmployee, notifyKeys } });
 
 // ---------- trainings ----------
 export const listTrainings = () => request(`/api/trainings`);
