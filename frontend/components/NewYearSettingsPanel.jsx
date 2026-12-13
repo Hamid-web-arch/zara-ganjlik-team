@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import { getSettings, putSettings } from "../lib/api";
 import { useLanguage } from "../lib/i18n/languageContext";
 
-const DEFAULTS = { enabled: false, snow: true, elves: true, gifts: true, lights: true, countdown: true, confetti: true };
+const DEFAULTS = { enabled: false, snow: true, gifts: true, lights: true, countdown: true, confetti: true };
 
 // Every individual effect toggle, in the order they're shown — new ones just get appended
 // here and to DEFAULTS above, nothing else has to change.
-const EFFECTS = ["snow", "elves", "gifts", "lights", "countdown", "confetti"];
+const EFFECTS = ["snow", "gifts", "lights", "countdown", "confetti"];
 
 export default function NewYearSettingsPanel() {
   const { t } = useLanguage();

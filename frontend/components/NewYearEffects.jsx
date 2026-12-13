@@ -37,23 +37,6 @@ function Snowfall() {
   ));
 }
 
-// A one-shot pass every ~22s (the keyframe spends most of its cycle parked off-screen),
-// instead of random emoji scattered around — reads as a deliberate little event rather
-// than background clutter. Two separately-animated layers: the outer div flies across
-// (slow), the inner span bobs/tilts (fast) — nested elements compose their own transforms
-// independently, so the bounce doesn't fight the horizontal travel. The twinkling dots
-// trailing behind are plain children of the flying div, so they travel with it for free.
-function SantaSleigh() {
-  return (
-    <div className="absolute top-24 left-0 ny-sleigh whitespace-nowrap flex items-end gap-1.5">
-      <span className="text-xs ny-bulb" style={{ animationDelay: "0.1s" }}>✨</span>
-      <span className="text-base ny-bulb" style={{ animationDelay: "0.4s" }}>✨</span>
-      <span className="text-[10px] ny-bulb" style={{ animationDelay: "0.7s" }}>⭐</span>
-      <span className="inline-block ny-sleigh-bob text-3xl md:text-4xl">🦌🦌🛷🎅</span>
-    </div>
-  );
-}
-
 function CornerTree() {
   return (
     <div className="absolute bottom-6 right-4 md:right-8">
@@ -153,17 +136,25 @@ function daysUntilNewYear() {
   return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
 }
 
-// Deliberately the most visually loud piece — glowing gradient card, pop-in entrance, a
-// recurring shine sweep — the one effect the site owner specifically wanted to stand out.
+// Styled like the rest of the site's own brand marks (font-sync, sharp corners, black/
+// white, a thin shine sweep) instead of a bright red-and-gold holiday card — the one
+// effect the site owner specifically wanted to stand out, but on-brand rather than festive.
 function CountdownBanner({ s }) {
   const days = daysUntilNewYear();
   return (
     <div className="absolute bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:right-6 md:translate-x-0 ny-countdown-pop">
-      <div className="relative bg-gradient-to-br from-red-600 via-rose-600 to-emerald-700 rounded-2xl px-6 py-4 shadow-2xl border-2 border-amber-300/70 ny-countdown-glow overflow-hidden max-w-[220px]">
+      <div className="relative bg-black border border-white/15 rounded-sm px-8 py-5 shadow-2xl overflow-hidden min-w-[180px]">
         <span className="absolute inset-0 ny-countdown-shine" />
-        <p className="relative text-white font-black text-sm md:text-base text-center leading-snug drop-shadow">
-          🎄 {days <= 0 ? s.happyNewYear : s.daysLeft.replace("{n}", days)}
-        </p>
+        {days <= 0 ? (
+          <p className="relative font-sync text-sm md:text-base font-bold tracking-[0.2em] uppercase text-white text-center">
+            {s.happyNewYear}
+          </p>
+        ) : (
+          <div className="relative text-center">
+            <p className="font-sync text-4xl md:text-5xl font-bold tracking-tighter text-white leading-none">{days}</p>
+            <p className="text-[9px] tracking-[0.35em] uppercase text-white/50 mt-2">{s.daysLeftLabel}</p>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -189,7 +180,6 @@ export default function NewYearEffects() {
     <div className="pointer-events-none fixed inset-0 z-[90] overflow-hidden" aria-hidden="true">
       {settings.lights && <Garland />}
       {settings.snow && <Snowfall />}
-      {settings.elves && <SantaSleigh />}
       {settings.gifts && <CornerTree />}
       {settings.confetti && <SparkleBurst />}
       {settings.countdown && <CountdownBanner s={s} />}

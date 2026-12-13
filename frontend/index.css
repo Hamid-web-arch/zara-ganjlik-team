@@ -309,34 +309,6 @@ input:-webkit-autofill {
   animation: ny-twinkle 1.6s ease-in-out infinite;
 }
 
-/* Spends most of its 22s cycle parked off-screen (28%-100% stay at the same translateX) —
-   one deliberate pass across the top instead of a constant back-and-forth. */
-@keyframes ny-sleigh-fly {
-  0% { transform: translateX(-20vw); opacity: 0; }
-  5% { opacity: 1; }
-  28% { transform: translateX(120vw); opacity: 1; }
-  28.1%, 100% { transform: translateX(120vw); opacity: 0; }
-}
-.ny-sleigh {
-  position: absolute;
-  animation-name: ny-sleigh-fly;
-  animation-duration: 22s;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
-}
-
-/* Fast bob+tilt on the sleigh itself, layered on top of the slow horizontal flight above —
-   reads as galloping reindeer rather than a flat icon sliding across. */
-@keyframes ny-sleigh-bob {
-  0%, 100% { transform: translateY(0) rotate(-4deg); }
-  50% { transform: translateY(-10px) rotate(4deg); }
-}
-.ny-sleigh-bob {
-  transform-origin: center bottom;
-  animation: ny-sleigh-bob 0.5s ease-in-out infinite;
-}
-
 @keyframes ny-sparkle-burst {
   0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
   100% { transform: translate(var(--ny-dx), var(--ny-dy)) scale(1); opacity: 0; }
@@ -347,14 +319,6 @@ input:-webkit-autofill {
   animation-timing-function: ease-out;
   animation-iteration-count: 1;
   animation-fill-mode: forwards;
-}
-
-@keyframes ny-countdown-glow {
-  0%, 100% { box-shadow: 0 0 18px 2px rgba(255, 196, 0, 0.5); }
-  50% { box-shadow: 0 0 30px 8px rgba(255, 196, 0, 0.8); }
-}
-.ny-countdown-glow {
-  animation: ny-countdown-glow 2.4s ease-in-out infinite;
 }
 
 @keyframes ny-countdown-pop {
@@ -408,10 +372,7 @@ input:-webkit-autofill {
   .animate-pulse,
   .ny-snowflake,
   .ny-bulb,
-  .ny-sleigh,
-  .ny-sleigh-bob,
   .ny-sparkle,
-  .ny-countdown-glow,
   .ny-countdown-pop,
   .ny-countdown-shine {
     animation: none !important;
