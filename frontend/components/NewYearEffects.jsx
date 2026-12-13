@@ -136,15 +136,17 @@ function daysUntilNewYear() {
   return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
 }
 
-// Styled like the rest of the site's own brand marks (font-sync, sharp corners, black/
-// white, a thin shine sweep) instead of a bright red-and-gold holiday card — the one
-// effect the site owner specifically wanted to stand out, but on-brand rather than festive.
+// Styled like the rest of the site's own brand marks (font-sync, sharp corners, a thin
+// shine sweep) instead of a red-and-gold holiday card, but in a deep red rather than flat
+// black so it still reads as a New Year moment — the one effect the site owner specifically
+// wanted to stand out.
 function CountdownBanner({ s }) {
   const days = daysUntilNewYear();
   return (
     <div className="absolute bottom-6 left-1/2 -translate-x-1/2 md:left-auto md:right-6 md:translate-x-0 ny-countdown-pop">
-      <div className="relative bg-black border border-white/15 rounded-sm px-8 py-5 shadow-2xl overflow-hidden min-w-[180px]">
+      <div className="relative bg-red-950 border border-amber-400/25 rounded-sm px-8 py-5 shadow-2xl overflow-hidden min-w-[180px]">
         <span className="absolute inset-0 ny-countdown-shine" />
+        <i className="relative fa-solid fa-champagne-glasses block text-center text-amber-400 text-base mb-2" />
         {days <= 0 ? (
           <p className="relative font-sync text-sm md:text-base font-bold tracking-[0.2em] uppercase text-white text-center">
             {s.happyNewYear}
@@ -152,7 +154,7 @@ function CountdownBanner({ s }) {
         ) : (
           <div className="relative text-center">
             <p className="font-sync text-4xl md:text-5xl font-bold tracking-tighter text-white leading-none">{days}</p>
-            <p className="text-[9px] tracking-[0.35em] uppercase text-white/50 mt-2">{s.daysLeftLabel}</p>
+            <p className="text-[9px] tracking-[0.35em] uppercase text-amber-200/70 mt-2">{s.daysLeftLabel}</p>
           </div>
         )}
       </div>
