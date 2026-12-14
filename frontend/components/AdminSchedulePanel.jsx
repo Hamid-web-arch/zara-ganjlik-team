@@ -151,7 +151,7 @@ function UploadTab({ s, onSaved, scope }) {
         Object.values(entry.days).some((day) => (day.hours?.length || 0) === 0 && Number(day.total) > 0)
       ).length;
 
-      await putSchedule(weekLabel.trim(), byEmployee);
+      await putSchedule(weekLabel.trim(), byEmployee, Object.keys(byEmployee));
       await onSaved();
       setFile(null);
 
@@ -346,7 +346,7 @@ function ManualEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope }) {
       });
       byEmployee[selected] = { days: employeeDays, weeklyTotal: String(weeklyTotal ?? "").trim() || null };
       const label = weekLabel.trim() || fresh?.weekLabel || "";
-      await putSchedule(label, byEmployee);
+      await putSchedule(label, byEmployee, [selected]);
       setDirty(false);
       notify(es.saved);
       onSaved();
@@ -746,7 +746,7 @@ function GridEditorTab({ s, scheduleData, loadingSchedule, onSaved, scope, readO
         byEmployee[m.key] = { days: employeeDays, weeklyTotal: String(weeklyTotals[m.key] ?? "").trim() || null };
       });
       const label = weekLabel.trim() || fresh?.weekLabel || "";
-      await putSchedule(label, byEmployee);
+      await putSchedule(label, byEmployee, members.map((m) => m.key));
       setDirty(false);
       notify(es.savedAll);
       onSaved();

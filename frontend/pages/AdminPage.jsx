@@ -13,6 +13,7 @@ import AdminBriefingUpload from "../components/AdminBriefingUpload";
 import AdminTrainingPanel from "../components/AdminTrainingPanel";
 import AdminMessagePanel from "../components/AdminMessagePanel";
 import AdminReportsPanel from "../components/AdminReportsPanel";
+import NewYearSettingsPanel from "../components/NewYearSettingsPanel";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { useLanguage } from "../lib/i18n/languageContext";
 
@@ -135,6 +136,7 @@ const SECTION_COLORS = {
   schedule: { text: "text-sky-600", active: "bg-sky-600", hoverBg: "hover:bg-sky-50", hoverText: "hover:text-sky-700" },
   moments: { text: "text-fuchsia-600", active: "bg-fuchsia-600", hoverBg: "hover:bg-fuchsia-50", hoverText: "hover:text-fuchsia-700" },
   briefings: { text: "text-amber-600", active: "bg-amber-600", hoverBg: "hover:bg-amber-50", hoverText: "hover:text-amber-700" },
+  newYear: { text: "text-blue-600", active: "bg-blue-600", hoverBg: "hover:bg-blue-50", hoverText: "hover:text-blue-700" },
   trainings: { text: "text-emerald-600", active: "bg-emerald-600", hoverBg: "hover:bg-emerald-50", hoverText: "hover:text-emerald-700" },
   messages: { text: "text-cyan-600", active: "bg-cyan-600", hoverBg: "hover:bg-cyan-50", hoverText: "hover:text-cyan-700" },
   reports: { text: "text-orange-600", active: "bg-orange-600", hoverBg: "hover:bg-orange-50", hoverText: "hover:text-orange-700" },
@@ -198,6 +200,7 @@ export default function AdminPage() {
     { id: "energy", group: "content", icon: "fa-video", label: s.energy.title, render: () => <EnergyVideoUpload /> },
     { id: "moments", group: "content", icon: "fa-film", label: s.moments.title, render: () => <AdminMomentsPanel /> },
     { id: "briefings", group: "content", icon: "fa-bullhorn", label: s.briefings.title, render: () => <AdminBriefingUpload /> },
+    { id: "newYear", group: "content", icon: "fa-snowflake", label: s.newYear.title, render: () => <NewYearSettingsPanel /> },
     { id: "schedule", group: "team", icon: "fa-calendar-days", label: s.schedule.title, render: () => <AdminSchedulePanel profile={profile} /> },
     { id: "trainings", group: "team", icon: "fa-graduation-cap", label: s.trainings.title, render: () => <AdminTrainingPanel /> },
     { id: "messages", group: "communication", icon: "fa-envelope", label: s.messages.title, render: () => <AdminMessagePanel /> },

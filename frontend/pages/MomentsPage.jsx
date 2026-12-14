@@ -64,20 +64,20 @@ export default function MomentsPage() {
             {s.staffMoments}
           </span>
         </div>
-        <div className="flex items-center gap-6 text-white">
+        <div className="flex items-center gap-3 text-white">
           <button
             onClick={() => setUploadOpen(true)}
-            className="hover:opacity-60 transition-opacity text-[10px] uppercase tracking-widest font-bold flex items-center gap-2 cursor-pointer"
+            className="flex items-center gap-2 rounded-sm bg-white px-4 py-2.5 md:px-5 text-[9px] md:text-[10px] font-bold uppercase tracking-widest text-black transition-all duration-200 hover:bg-white/85 active:scale-95 cursor-pointer"
           >
+            <i className="fa-solid fa-plus text-[11px]" />
             <span>{s.newMoment}</span>
-            <i className="fa-solid fa-plus" />
           </button>
           <button
             onClick={() => navigate("/")}
-            className="hover:opacity-60 transition-opacity text-[10px] uppercase tracking-widest font-bold flex items-center gap-2 cursor-pointer"
+            className="flex items-center gap-2 rounded-sm border border-white/25 px-4 py-2.5 md:px-5 text-[9px] md:text-[10px] font-bold uppercase tracking-widest text-white transition-all duration-200 hover:border-white hover:bg-white hover:text-black active:scale-95 cursor-pointer"
           >
+            <i className="fa-solid fa-arrow-left text-[11px]" />
             <span>{s.back}</span>
-            <i className="fa-solid fa-arrow-left" />
           </button>
         </div>
       </div>

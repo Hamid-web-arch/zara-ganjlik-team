@@ -5,6 +5,7 @@ import TeamSwiper from "../components/TeamSwiper";
 import { useLanguage } from "../lib/i18n/languageContext";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 import { BackToTop, CountUp, Reveal, ScrollProgressBar } from "../components/ui";
+import NewYearEffects from "../components/NewYearEffects";
 
 const DEFAULT_HERO_IMAGE = "https://images.unsplash.com/photo-1441986300917-64674bd600d8";
 const DEFAULT_ENERGY_VIDEO = "https://vjs.zencdn.net/v/oceans.mp4";
@@ -102,6 +103,7 @@ export default function HomePage() {
 
   return (
     <div>
+      <NewYearEffects />
       <ScrollProgressBar className={dark ? "bg-white" : "bg-black mix-blend-difference"} />
       <BackToTop label={t.footer.backToTop} dark={dark} />
       <header
