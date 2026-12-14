@@ -746,7 +746,15 @@ export default function HomePage() {
 
           <div className={`flex flex-col md:flex-row justify-between items-center pt-10 border-t gap-6 ${dark ? "border-zinc-800" : "border-gray-100"}`}>
             <div className={`text-[9px] uppercase tracking-[0.5em] font-light ${dark ? "text-zinc-500" : "text-gray-600"}`}>
-              {t.footer.poweredBy} <span className={`font-bold ${dark ? "text-white" : "text-black"}`}>Həmid Ağabəyov</span>
+              {t.footer.poweredBy}{" "}
+              <a
+                href="https://hamid-agabayov.vercel.app/"
+                target="_blank"
+                rel="noreferrer"
+                className={`font-bold hover:underline ${dark ? "text-white" : "text-black"}`}
+              >
+                Həmid Ağabəyov
+              </a>
             </div>
 
             <div className="flex flex-col items-end opacity-20 hover:opacity-100 transition duration-1000">
